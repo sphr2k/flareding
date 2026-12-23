@@ -21,7 +21,7 @@ jobs:
       packages: write
       id-token: write
       attestations: read
-    uses: sphr2k/ci/.github/workflows/worker.yml@19d6d05a22128c3879edf344dec00cc8bd8d09fc
+    uses: sphr2k/ci/.github/workflows/worker.yml@940e3629f6ac4a94065e127f8a8b48cb44e79b5a
     with:
       component: flareding
       approve-v1: ${{ inputs.approve_v1 == true }}
@@ -36,7 +36,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: sphr2k/ci/.github/actions/notify-autopilot@19d6d05a22128c3879edf344dec00cc8bd8d09fc
+      - uses: sphr2k/ci/.github/actions/notify-autopilot@940e3629f6ac4a94065e127f8a8b48cb44e79b5a
         with:
           forge-origin: ${{ vars.FORGE_ORIGIN }}
           target-repository: ${{ vars.DELIVERY_REPOSITORY }}
