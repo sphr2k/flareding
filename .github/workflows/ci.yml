@@ -1,87 +1,34 @@
 name: CI
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
-permissions:
-  contents: read
+concurrency:
+  group: ci-caller-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+permissions: {}
 jobs:
-  check:
-    runs-on: ubuntu-24.04
-    outputs:
-      policy: ${{ steps.policy.outputs.policy }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24.22.1"
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.3"
-      - run: bun install --frozen-lockfile
-      - run: bun check
-      - run: bun run db:check
-      - run: bun run lint
-      - run: bun run format:check
-      - run: bun run test
-      - run: bun run test:sqlite
-      - run: bun run build
-      - run: bun run test:integration
-      - name: Install Chromium for Spectrum UI smoke
-        run: bunx playwright install chromium --only-shell
-      - name: Browser smoke (synthetic bookmarks and mocked site icons)
-        run: |
-          printf 'API_TOKEN=%s\n' "$(openssl rand -hex 48)" > .dev.vars
-          chmod 600 .dev.vars
-          bun run test:browser
-      - id: policy
-        run: echo "policy=$(jq -c . .github/release-policy.json)" >> "$GITHUB_OUTPUT"
-
-  # Publish the Worker as a signed OCI package. sphr2k/cloud deploys it by digest.
-  build:
-    needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected
+  worker:
     permissions:
       contents: read
       packages: write
       id-token: write
-    uses: sphr2k/ci/.github/workflows/build-oci-packages.yml@18233fbd89e151e6567efc6b57c570d433aec9fd
-    with:
-      policy: ${{ needs.check.outputs.policy }}
-      uv-version: ""
-
-  qualify:
-    needs: [check, build]
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-    uses: sphr2k/ci/.github/workflows/qualify-continuous.yml@18233fbd89e151e6567efc6b57c570d433aec9fd
-    with:
-      policy: ${{ needs.check.outputs.policy }}
-      record: ${{ needs.build.outputs.record }}
-      vulnerability-scan: false
-
-  promote:
-    needs: [check, qualify]
-    permissions:
-      contents: read
-      packages: write
       attestations: read
-    uses: sphr2k/ci/.github/workflows/release-continuous.yml@18233fbd89e151e6567efc6b57c570d433aec9fd
+    uses: sphr2k/ci/.github/workflows/worker.yml@ab16d6e464b364ff0e956246150fa0818780e6fa
     with:
-      policy: ${{ needs.check.outputs.policy }}
-      record-digest: ${{ needs.qualify.outputs.digest }}
+      component: flareding
 
+  # Forge authorizes this workflow, so the job stays in the calling repository.
   notify:
-    needs: promote
+    needs: worker
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: sphr2k/ci/.github/actions/notify-autopilot@18233fbd89e151e6567efc6b57c570d433aec9fd
+      - uses: sphr2k/ci/.github/actions/notify-autopilot@ab16d6e464b364ff0e956246150fa0818780e6fa
         with:
           forge-origin: ${{ vars.FORGE_ORIGIN }}
           target-repository: ${{ vars.DELIVERY_REPOSITORY }}
