@@ -63,7 +63,7 @@ If Spectrum 2 genuinely lacks a needed capability, explain and document the exce
 - Drizzle is the database schema source of truth; derive CRUD validation from Drizzle using Zod.
 - oRPC v2 serves the linkding-compatible REST API.
 - Use **`cf` CLI**, not Wrangler or Cloudflare MCP, for Cloudflare operations.
-- GitHub `main` triggers Cloudflare-managed Builds for the existing `flareding-staging` Worker.
+- A push to `main` publishes the Worker as a signed OCI package to GHCR. `sphr2k/cloud` deploys it by digest from `stacks/flareding` to the existing `flareding-staging` Worker. Bindings, secrets and the domain are declared there.
 - Never reimport private bookmarks or recreate the Durable Object as part of a UI change.
 - Never commit API tokens, session secrets, private exports or screenshots showing personal bookmarks.
 

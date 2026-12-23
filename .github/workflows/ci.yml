@@ -3,9 +3,13 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-24.04
+    outputs:
+      policy: ${{ steps.policy.outputs.policy }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,3 +34,55 @@ jobs:
           printf 'API_TOKEN=%s\n' "$(openssl rand -hex 48)" > .dev.vars
           chmod 600 .dev.vars
           bun run test:browser
+      - id: policy
+        run: echo "policy=$(jq -c . .github/release-policy.json)" >> "$GITHUB_OUTPUT"
+
+  # Publish the Worker as a signed OCI package. sphr2k/cloud deploys it by digest.
+  build:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: sphr2k/ci/.github/workflows/build-oci-packages.yml@18233fbd89e151e6567efc6b57c570d433aec9fd
+    with:
+      policy: ${{ needs.check.outputs.policy }}
+      uv-version: ""
+
+  qualify:
+    needs: [check, build]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: sphr2k/ci/.github/workflows/qualify-continuous.yml@18233fbd89e151e6567efc6b57c570d433aec9fd
+    with:
+      policy: ${{ needs.check.outputs.policy }}
+      record: ${{ needs.build.outputs.record }}
+      vulnerability-scan: false
+
+  promote:
+    needs: [check, qualify]
+    permissions:
+      contents: read
+      packages: write
+      attestations: read
+    uses: sphr2k/ci/.github/workflows/release-continuous.yml@18233fbd89e151e6567efc6b57c570d433aec9fd
+    with:
+      policy: ${{ needs.check.outputs.policy }}
+      record-digest: ${{ needs.qualify.outputs.digest }}
+
+  notify:
+    needs: promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: sphr2k/ci/.github/actions/notify-autopilot@18233fbd89e151e6567efc6b57c570d433aec9fd
+        with:
+          forge-origin: ${{ vars.FORGE_ORIGIN }}
+          target-repository: ${{ vars.DELIVERY_REPOSITORY }}
+          stack: flareding
