@@ -269,35 +269,13 @@ Privileged bindings are never required during ordinary deployment:
 After Access secrets are deployed, a plain Worker code redeploy must not
 be assumed to revoke them. Use cf workers secrets delete for rollback.
 
-## Cloudflare-managed Git deployments
+## Build and deployment
 
-The existing `flareding-staging` Worker tracks GitHub `sphr2k/flareding`, branch
-`main`, through **Cloudflare Workers Builds**. Preview Builds are disabled;
-releases keep the same SQLite Durable Object namespace and both hostnames.
-
-The production build settings for Worker script tag
-`6d2ebb6948264d4eaf13323f74303052` are:
-
-- Build: `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1 bun run build`
-- Deploy: `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1 bun run deploy:staging`
-- Build caching: enabled
-
-The SWC 1.16 native addon materializes a verified, self-loading carrier. The
-Cloudflare isolated build container uses a filesystem ownership arrangement
-that the addon rejects even when default and explicitly private native-cache
-paths are used. The upstream SWC carrier documentation permits the environment
-variable **only for trusted, isolated CI executors**. Keep this override scoped
-to Cloudflare Workers Builds; do not set it in application code or the deployed
-Worker, and do not disable the security check on shared developer machines.
-See [SWC's native addon carrier guide](https://github.com/swc-project/swc/blob/main/docs/native-addon-carriers.md).
-
-Cloudflare Workers Builds selects the runtime from `.node-version` and Bun from
-`packageManager` in `package.json`. **Do not add `npm:cf` to `.tool-versions`**:
-the hosted image fails to install that mise plugin. Locally, use the pinned
-`cf` dependency or an explicitly selected `mise` tool.
-
-GitHub Actions independently checks TypeScript, lint, format, tests and actual
-workerd. Cloudflare Workers Builds then deploys `main` automatically.
+A push to `main` runs the checks, builds the Worker once and publishes it as a
+signed OCI package to GHCR, the same way `sphr2k/mcp` does. The private
+`sphr2k/cloud` repository pins the package by digest and deploys it with
+OpenTofu. Bindings, secrets and the custom domain are declared there, not in
+the package. Roll back by reverting the pin.
 
 ## Bookmark UI
 

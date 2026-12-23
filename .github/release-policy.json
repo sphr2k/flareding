@@ -1,0 +1,23 @@
+{
+  "qualifiers": {
+    "sphr2k/ci/.github/workflows/qualify-continuous.yml": [
+      "18233fbd89e151e6567efc6b57c570d433aec9fd"
+    ]
+  },
+  "components": {
+    "flareding": {
+      "kind": "oci",
+      "vulnerabilityScan": "off",
+      "repository": "ghcr.io/sphr2k/flareding/flareding",
+      "builders": {
+        "sphr2k/ci/.github/workflows/build-oci-packages.yml": [
+          "18233fbd89e151e6567efc6b57c570d433aec9fd"
+        ]
+      },
+      "artifactType": "application/vnd.mcp-gateway.worker-build-output.v1",
+      "buildTests": ["oci-package-build"],
+      "qualificationTests": ["oci-inventory"],
+      "reuseTests": []
+    }
+  }
+}
