@@ -6,12 +6,16 @@
  * synthetic bookmarks, exercises CardView and pagination, and deletes them.
  */
 import { chromium } from "playwright";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
-const devVars = existsSync(".dev.vars") ? readFileSync(".dev.vars", "utf8") : "";
+// CI starts without local variables. Never overwrite existing ones.
+if (!existsSync(".dev.vars")) {
+  writeFileSync(".dev.vars", `API_TOKEN=${randomBytes(48).toString("hex")}\n`, { mode: 0o600 });
+}
+const devVars = readFileSync(".dev.vars", "utf8");
 const token = /^API_TOKEN=(.+)$/m.exec(devVars)?.[1];
 if (!token) throw new Error("Configure a Git-ignored .dev.vars with a local-only API_TOKEN");
 const port = Number(process.env.FLAREDING_BROWSER_PORT ?? 8799);

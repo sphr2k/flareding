@@ -271,8 +271,9 @@ be assumed to revoke them. Use cf workers secrets delete for rollback.
 
 ## Build and deployment
 
-A push to `main` runs the checks, builds the Worker once and publishes it as a
-signed OCI package to GHCR, the same way `sphr2k/mcp` does. The private
+`mise run check` runs all checks, locally and in CI. A push to `main` also
+builds the Worker once and publishes it as a signed OCI package to GHCR, with
+`worker.yml` from `sphr2k/ci`. The private
 `sphr2k/cloud` repository pins the package by digest and deploys it with
 OpenTofu. Bindings, secrets and the custom domain are declared there, not in
 the package. Roll back by reverting the pin.
