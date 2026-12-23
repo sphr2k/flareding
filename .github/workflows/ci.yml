@@ -1,8 +1,15 @@
 name: CI
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      approve_v1:
+        description: Release v1.0.0
+        type: boolean
+        default: false
 concurrency:
   group: ci-caller-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
@@ -10,25 +17,26 @@ permissions: {}
 jobs:
   worker:
     permissions:
-      contents: read
+      contents: write
       packages: write
       id-token: write
       attestations: read
-    uses: sphr2k/ci/.github/workflows/worker.yml@ab16d6e464b364ff0e956246150fa0818780e6fa
+    uses: sphr2k/ci/.github/workflows/worker.yml@19d6d05a22128c3879edf344dec00cc8bd8d09fc
     with:
       component: flareding
+      approve-v1: ${{ inputs.approve_v1 == true }}
 
   # Forge authorizes this workflow, so the job stays in the calling repository.
   notify:
     needs: worker
-    if: github.event_name == 'push'
+    if: "!cancelled() && needs.worker.result == 'success' && needs.worker.outputs.record != ''"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: sphr2k/ci/.github/actions/notify-autopilot@ab16d6e464b364ff0e956246150fa0818780e6fa
+      - uses: sphr2k/ci/.github/actions/notify-autopilot@19d6d05a22128c3879edf344dec00cc8bd8d09fc
         with:
           forge-origin: ${{ vars.FORGE_ORIGIN }}
           target-repository: ${{ vars.DELIVERY_REPOSITORY }}
