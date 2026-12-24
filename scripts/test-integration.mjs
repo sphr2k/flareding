@@ -553,6 +553,15 @@ try {
   assert.equal(download.status, 200);
   assert.match(download.headers.get("Content-Disposition"), /^attachment/);
   assert.equal(await download.text(), assetPayload);
+  // The first of November 2026 is a Sunday, so all three rotations apply.
+  const night = Date.parse("2026-11-01T02:15:00Z");
+  const backup = await fetch(`${origin}/cdn-cgi/local/scheduled?time=${night}`);
+  assert.equal(backup.status, 200, await backup.clone().text());
+  for (let i = 0; i < 50 && !logs.includes('"event":"backup"'); i++) await delay(100);
+  assert.match(
+    logs,
+    /"event":"backup","keys":\["daily\/2026-11-01.ndjson.gz","weekly\/2026-11-01.ndjson.gz","monthly\/2026-11-01.ndjson.gz"\],"bookmarks":[1-9]/,
+  );
   expectStatus(await request("DELETE", assetPath + asset.id + "/"), 204, "delete asset");
   const snapshot = new FormData();
   snapshot.set("url", archiveUrl);

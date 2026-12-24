@@ -3,6 +3,7 @@ import type { BookmarkDO } from "./worker/bookmarks.js";
 export interface Env {
   BOOKMARKS: DurableObjectNamespace<BookmarkDO>;
   ASSETS: Fetcher;
+  BACKUPS?: R2Bucket;
   API_TOKEN?: string;
   LINKDING_SHARE_USERNAME?: string;
   LINKDING_PUBLIC_SHARING?: string;

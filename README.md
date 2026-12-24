@@ -87,6 +87,20 @@ search, create bookmarks, tag display, archive/unarchive and logout.
 
 The LLM tag harmonizer remains a separate downstream component.
 
+## Backup
+
+Every night at 02:15 UTC a cron trigger copies all tables to the private R2 bucket
+`flareding-backups`, as gzipped JSON lines. The bucket deletes by age: `daily/` after
+7 days, `weekly/` (Sundays) after 5 weeks, `monthly/` (first of the month) after a year.
+The bucket and the trigger belong to `sphr2k/cloud`.
+
+Turn a backup into a local SQLite file, to look inside or to restore from:
+
+```sh
+cf r2 objects get daily/2026-12-25.ndjson.gz --bucket-name flareding-backups > 2026-12-25.ndjson.gz
+bun scripts/open-backup.ts 2026-12-25.ndjson.gz bookmarks.sqlite
+```
+
 ## Import planning for personal Pinboard export
 
 A private Pinboard JSON export is available under `/workspace/pinboard`. Do not

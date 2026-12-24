@@ -88,4 +88,7 @@ export default {
     // API is routed through the Worker; Vite-built SPA is served as assets.
     return env.ASSETS.fetch(request);
   },
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    await env.BOOKMARKS.getByName("default").backup(new Date(controller.scheduledTime));
+  },
 } satisfies ExportedHandler<Env>;

@@ -25,6 +25,8 @@ export default defineConfig(({ mode }) => {
       },
       env: {
         BOOKMARKS: bindings.durableObject({ worker: name, exportName: "BookmarkDO" }),
+        // The nightly copy. The delivery repository owns the bucket and the cron trigger.
+        BACKUPS: bindings.r2({ name: "flareding-backups" }),
         API_TOKEN: bindings.secret(),
         // Public Access application metadata. No credential material is embedded here.
         ...(staging
