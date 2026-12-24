@@ -27,6 +27,7 @@ import type {
 import { searchPredicate } from "../api/linkding/v1/search.js";
 import type { Env } from "../env.js";
 import { safeIconPath } from "../shared/site-host.js";
+import { backupKeys, backupRows } from "./backup.js";
 import { listMcpTags, mergeMcpTags, previewMcpTagMerges, deleteMcpTags } from "./tag-management.js";
 
 type BookmarkRow = typeof bookmarks.$inferSelect;
@@ -126,6 +127,37 @@ export class BookmarkDO extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       migrate(this.db, migrations);
     });
+  }
+
+  /** Copies every table to R2. */
+  async backup(time: Date): Promise<void> {
+    const bucket = this.env.BACKUPS;
+    if (!bucket) throw new Error("No backup bucket is bound");
+    // Nothing else runs in between, so the copy is consistent.
+    const { file, bookmarkCount } = await this.ctx.blockConcurrencyWhile(async () => {
+      const gzip = new CompressionStream("gzip");
+      const compressed = new Response(gzip.readable).arrayBuffer();
+      const writer = gzip.writable.getWriter();
+      const encoder = new TextEncoder();
+      let lines = "";
+      let bookmarkCount = 0;
+      for (const entry of backupRows((query) => this.ctx.storage.sql.exec(query))) {
+        if (entry.table === "bookmarks") bookmarkCount++;
+        lines += `${JSON.stringify(entry)}\n`;
+        if (lines.length > 1_000_000) {
+          await writer.write(encoder.encode(lines));
+          lines = "";
+        }
+      }
+      await writer.write(encoder.encode(lines));
+      await writer.close();
+      return { file: await compressed, bookmarkCount };
+    });
+    const keys = backupKeys(time);
+    for (const key of keys) await bucket.put(key, file);
+    console.log(
+      JSON.stringify({ event: "backup", keys, bookmarks: bookmarkCount, bytes: file.byteLength }),
+    );
   }
 
   async health(): Promise<boolean> {
