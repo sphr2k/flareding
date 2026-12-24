@@ -21,9 +21,9 @@ jobs:
       packages: write
       id-token: write
       attestations: read
-    uses: sphr2k/ci/.github/workflows/worker.yml@5c8017cd8625fe8946116e09be5d4ce974181a01
+    uses: sphr2k/ci/.github/workflows/worker.yml@8a5ab21f0014bdb79636709d040a9f6bc13dfa4f
     with:
-      component: flareding
+      packages: flareding
       approve-v1: ${{ inputs.approve_v1 == true }}
 
   # Forge authorizes this workflow, so the job stays in the calling repository.
@@ -36,7 +36,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: sphr2k/ci/.github/actions/notify-autopilot@5c8017cd8625fe8946116e09be5d4ce974181a01
+      - uses: sphr2k/ci/.github/actions/notify-autopilot@8a5ab21f0014bdb79636709d040a9f6bc13dfa4f
         with:
           forge-origin: ${{ vars.FORGE_ORIGIN }}
           target-repository: ${{ vars.DELIVERY_REPOSITORY }}
