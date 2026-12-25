@@ -9,5 +9,5 @@ dist/
 *.log
 .DS_Store
 
-# Private staging bootstrap credential; never commit.
+# Private import credentials; never commit.
 .secrets/
