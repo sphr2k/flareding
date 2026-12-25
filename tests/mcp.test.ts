@@ -5,8 +5,8 @@ import { authorizeMcp } from "../src/mcp/access.js";
 import type { Env } from "../src/env.js";
 
 const issuer = "https://janw.cloudflareaccess.com";
-const audience = "flareding-mcp-staging-audience";
-const endpoint = "https://flareding-staging.janwer.workers.dev/mcp";
+const audience = "flareding-mcp-audience";
+const endpoint = "https://flareding.janwer.workers.dev/mcp";
 const fixture = {
   id: 42,
   url: "https://example.com/test",
@@ -43,7 +43,7 @@ function request(method: string, params: object = {}, jwt?: string) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Host: "flareding-staging.janwer.workers.dev",
+      Host: "flareding.janwer.workers.dev",
       Accept: "application/json, text/event-stream",
       ...(jwt ? { "Cf-Access-Jwt-Assertion": jwt } : {}),
     },

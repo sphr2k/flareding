@@ -3,7 +3,7 @@ import { stableJson } from "../src/import/digest.ts";
  * Private, restartable Pinboard JSON import over dual-secret admin API.
  *
  * Does not persist the normalized dataset or print personal URLs, titles,
- * descriptions, hashes or tag values. Intentionally refuses non-staging hosts.
+ * descriptions, hashes or tag values. Intentionally refuses the production hosts.
  *
  * Usage:
  *   bun run pinboard:import -- --source /workspace/pinboard/export.json --apply
@@ -23,18 +23,19 @@ function arg(name, fallback) {
   return args[index + 1];
 }
 const source = arg("--source", undefined);
-const secretsPath = arg("--secrets-file", ".secrets/staging.json");
-const origin = arg("--url", "https://flareding-staging.janwer.workers.dev");
+const secretsPath = arg("--secrets-file", ".secrets/import.json");
+const origin = arg("--url", undefined);
 const apply = args.includes("--apply");
 const verifyOnly = args.includes("--verify-only");
-if (!source) throw new Error("Pass --source <private-pinboard-json>");
+if (!source || !origin)
+  throw new Error("Pass --source <private-pinboard-json> and --url <https-origin>");
 if (apply && verifyOnly) throw new Error("Select --apply or --verify-only");
 const parsedOrigin = new URL(origin);
 if (
   parsedOrigin.protocol !== "https:" ||
-  !parsedOrigin.hostname.endsWith("-staging.janwer.workers.dev")
+  ["flareding.janwer.workers.dev", "bookmarks.janwerner.de"].includes(parsedOrigin.hostname)
 ) {
-  throw new Error("Refusing to import to a non-staging hostname");
+  throw new Error("Refusing to import into production");
 }
 const sourceBytes = readFileSync(source);
 const plan = planPinboardImport(JSON.parse(sourceBytes.toString("utf8")));

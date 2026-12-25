@@ -504,7 +504,7 @@ export function App() {
         // Access-protected hostname for interactive sessions.
         if (
           info.login === "access" &&
-          window.location.hostname === "flareding-staging.janwer.workers.dev"
+          window.location.hostname === "flareding.janwer.workers.dev"
         ) {
           window.location.replace(
             `https://bookmarks.janwerner.de${window.location.pathname}${window.location.search}${window.location.hash}`,

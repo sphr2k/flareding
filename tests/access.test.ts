@@ -12,7 +12,7 @@ import type { Env } from "../src/env.js";
 
 const baseConfig = {
   ACCESS_TEAM_DOMAIN: "https://test.cloudflareaccess.com",
-  ACCESS_AUD: "flareding-staging-audience",
+  ACCESS_AUD: "flareding-audience",
   ACCESS_ALLOWED_EMAIL: "person@example.org",
   SESSION_SECRET: "long-independent-session-secret-not-the-api-token",
   API_TOKEN: "a-different-long-independent-linkding-token-value",
