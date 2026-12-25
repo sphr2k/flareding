@@ -1,7 +1,0 @@
-_commit: mise-oci/v1.0.0-145-g52bb6d9
-_src_path: gh:sphr2k/ci
-ci_ref: 52bb6d9b6a27a3be884b33e2c04a8e3d89925bfc
-image: ""
-language: typescript
-shipped_paths: ""
-workflow_only: true
