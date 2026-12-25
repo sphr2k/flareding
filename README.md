@@ -56,7 +56,7 @@ For local development, provide a Git-ignored .dev.vars containing the secret:
 API_TOKEN=<cryptographically-random-token-at-least-32-characters>
 ```
 
-Configure staging with cf deploy --mode staging --secrets-file <private-JSON>.
+sphr2k/cloud deploys the Worker and keeps its production secrets.
 Never commit credentials, bookmark exports or browser cookies.
 
 ## linkding subset
@@ -122,7 +122,7 @@ uploaded or rendered as clickable executable URLs.
 The mapping preserves original date_added, title, description, shared/privacy
 and unread semantics. Full import needs a dedicated idempotent batch endpoint
 to preserve the original creation timestamp. **No personal export has yet been
-uploaded to Staging.** Track it in #13.
+uploaded.** Track it in #13.
 
 ## LinkThing compatibility
 
@@ -165,7 +165,7 @@ bun run test:browser
 
 It seeds only synthetic bookmarks into a local SQLite DO and cleans up.
 
-## Pinboard import (Staging only)
+## Pinboard import (not in production)
 
 A private Pinboard JSON export is available at
 `/workspace/pinboard/pinboard_export.2026.11.11_09.05.json`.
@@ -187,17 +187,17 @@ run identifier. Every transaction commits bookmarks, tag relations and an
 the stored outcome without overwriting edits to imported bookmarks.
 Changed payloads with the same batch index fail with HTTP 409.
 
-Prepare a private Git-ignored `.secrets/staging.json` containing both secrets.
+Prepare a private Git-ignored `.secrets/import.json` containing both secrets.
 Do not copy this file to CI or the repository. In the project environment:
 
 ```sh
 bun run pinboard:dry-run /workspace/pinboard/pinboard_export.2026.11.11_09.05.json
-bun run pinboard:import -- --source /workspace/pinboard/pinboard_export.2026.11.11_09.05.json
-bun run pinboard:import -- --source /workspace/pinboard/pinboard_export.2026.11.11_09.05.json --apply
-bun run pinboard:import -- --source /workspace/pinboard/pinboard_export.2026.11.11_09.05.json --verify-only
+bun run pinboard:import -- --url https://<test-worker> --source /workspace/pinboard/pinboard_export.2026.11.11_09.05.json
+bun run pinboard:import -- --url https://<test-worker> --source /workspace/pinboard/pinboard_export.2026.11.11_09.05.json --apply
+bun run pinboard:import -- --url https://<test-worker> --source /workspace/pinboard/pinboard_export.2026.11.11_09.05.json --verify-only
 ```
 
-The CLI refuses to write to non-staging hosts, checks that the target is empty
+The CLI needs `--url <https-origin>` and refuses the production hosts. It checks that the target is empty
 or exclusively contains checkpoints from the same import run, uses bounded
 retries, and verifies final bookmark counts, private/unread status, tag
 relations, original timestamp range, checkpoint count and source-derived
@@ -228,15 +228,14 @@ remove the need for bounded queries and monitoring.
 
 ## Cloudflare Access / OIDC on bookmarks.janwerner.de
 
-The existing `flareding-staging` Worker and its SQLite Durable Object serve
-`https://bookmarks.janwerner.de`. Keep the repository and Worker name
-`flareding`; the domain is a user-facing alias, not a data migration.
+The `flareding` Worker and its SQLite Durable Object serve
+`https://bookmarks.janwerner.de`.
 
 Access enforces an owner-only browser login for `bookmarks.janwerner.de`.
 The narrower `/api/*` Access app has a Bypass policy so linkding-compatible
 `Authorization: Token` clients continue to work; the Worker still authenticates
 all API requests. The preexisting `/mcp` Access Service Token is scoped to
-the old staging hostname and is not changed by this rollout.
+`flareding.janwer.workers.dev`.
 
 UI Settings reveals the API token only through `POST /auth/access/token`,
 which checks a fresh signed Access JWT (issuer, audience, owner email) and Origin.
@@ -248,7 +247,7 @@ exchange at `POST /auth/access/session`. It requires these **separate**
 Cloudflare Worker secrets (not committed):
 
 - `ACCESS_TEAM_DOMAIN`: expected HTTPS issuer ending in `.cloudflareaccess.com`
-- `ACCESS_AUD`: exactly the staging UI application's audience tag
+- `ACCESS_AUD`: exactly the UI application's audience tag
 - `ACCESS_ALLOWED_EMAIL`: explicitly authorized identity
 - `SESSION_SECRET`: independent high-entropy HMAC cookie key, **not** API_TOKEN
 
@@ -271,14 +270,10 @@ identity providers. Access policies are managed separately through the
 then enable UI Access/identity validation. Do not broadly allow everyone to
 authenticate into a bookmark application.
 
-### Safe environment-specific Cloudflare bindings
+### Environment-specific Cloudflare bindings
 
-Default staging releases require API_TOKEN and the four Access secrets below.
-Privileged bindings are never required during ordinary deployment:
-
-- staging-import mode is intended only for local import integration tests.
-- staging and staging-access both enable owner-only Access login.
-- staging mode excludes only the privileged import credential.
+Production needs API_TOKEN and the four Access secrets above. The `import` mode in
+`cloudflare.config.ts` adds the import credential and is only for the local integration test.
 
 After Access secrets are deployed, a plain Worker code redeploy must not
 be assumed to revoke them. Use cf workers secrets delete for rollback.
@@ -360,7 +355,7 @@ Note: Under future Cloudflare Access enforcement, the Cache API availability
 is dependent on Access topology; the resolver safely falls back to uncached
 fetches if the edge cache is not available.
 
-## Native MCP (staging)
+## Native MCP
 
 `GET/POST /mcp` is routed to the Cloudflare Worker before static assets. The
 native, stateless MCP v2 Server uses Cloudflare Agents `createMcpHandler` and
@@ -374,8 +369,8 @@ Tools: `search_bookmarks`, `get_bookmark`, `create_bookmark` (URL upsert),
 destructive. Text matching is substring-based, not yet full-text search.
 
 Cloudflare Access protects only the deployed MCP path, not `/api/*` or the
-SPA. The staging Access application **Flareding MCP Staging Service Auth** has
-a path-scoped `flareding-staging.janwer.workers.dev/mcp` destination and
+SPA. The Access application **Flareding MCP Service Auth** has
+a path-scoped `flareding.janwer.workers.dev/mcp` destination and
 permits only the dedicated Gateway service token. The Worker independently
 validates Cloudflare's **signed JWT** from `Cf-Access-Jwt-Assertion` using the
 configured team JWKS, exact issuer and application audience; it never trusts
@@ -386,7 +381,6 @@ fails closed with HTTP 503; invalid or missing assertions return HTTP 401.
 Client OAuth remains Cloudflare MCP Portal's responsibility. The Gateway
 registers the external Worker endpoint with its own Access Service Auth
 credentials, without deploying this Worker or altering the REST UI session.
-Any production MCP rollout requires its own Access application/audience.
 
 ### MCP tag harmonization
 

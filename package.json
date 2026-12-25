@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "cf dev",
     "build": "bun check && cf build",
-    "deploy:staging": "cf deploy --mode staging",
     "typecheck": "bun check",
     "db:generate": "drizzle-kit generate && bun scripts/prepare-migrations.ts",
     "db:check": "drizzle-kit check",

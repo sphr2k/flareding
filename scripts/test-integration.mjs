@@ -17,7 +17,7 @@ const port = Number(process.env.FLAREDING_TEST_PORT ?? 8797);
 const origin = `http://127.0.0.1:${port}`;
 const child = spawn(
   "cf",
-  ["dev", "--mode", "staging-import", "--", "--host", "127.0.0.1", "--port", String(port)],
+  ["dev", "--mode", "import", "--", "--host", "127.0.0.1", "--port", String(port)],
   {
     cwd: process.cwd(),
     env: { ...process.env, API_TOKEN: token, IMPORT_SECRET: importSecret },
