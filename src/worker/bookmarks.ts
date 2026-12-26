@@ -28,6 +28,7 @@ import { searchPredicate } from "../api/linkding/v1/search.js";
 import type { Env } from "../env.js";
 import { safeIconPath } from "../shared/site-host.js";
 import { backupKeys, backupRows } from "./backup.js";
+import { idIn } from "./id-in.js";
 import { listMcpTags, mergeMcpTags, previewMcpTagMerges, deleteMcpTags } from "./tag-management.js";
 
 type BookmarkRow = typeof bookmarks.$inferSelect;
@@ -77,7 +78,7 @@ function pageTagNames(db: Db, bookmarkIds: number[]): Map<number, string[]> {
     .select({ bookmarkId: bookmarkTags.bookmarkId, name: tags.name })
     .from(bookmarkTags)
     .innerJoin(tags, eq(bookmarkTags.tagId, tags.id))
-    .where(inArray(bookmarkTags.bookmarkId, bookmarkIds))
+    .where(idIn(bookmarkTags.bookmarkId, bookmarkIds))
     .orderBy(bookmarkTags.bookmarkId, tags.name)
     .all();
   for (const row of rows) {
