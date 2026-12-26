@@ -655,6 +655,30 @@ try {
   const missing = await request("GET", `/api/bookmarks/${id}/`);
   expectStatus(missing, 404, "missing");
   assert.equal(missing.body.detail, "Not found.");
+  // A Durable Object accepts at most 100 bound values per query. Ribbon asks for 500 bookmarks.
+  const many = Array.from({ length: 101 }, (_, index) => index);
+  for (const index of many)
+    expectStatus(
+      await request("POST", "/api/bookmarks/", {
+        url: `https://example.com/large-page/${index}`,
+        title: `Large page ${index}`,
+        tag_names: ["large-page"],
+      }),
+      201,
+      "large page bookmark",
+    );
+  const largePage = await request("GET", "/api/bookmarks/?q=%23large-page&limit=500");
+  expectStatus(largePage, 200, "page with more than 100 bookmarks");
+  assert.equal(largePage.body.results.length, many.length);
+  for (const bookmark of largePage.body.results) {
+    assert.deepEqual(bookmark.tag_names, ["large-page"]);
+    expectStatus(
+      await request("DELETE", `/api/bookmarks/${bookmark.id}/`),
+      204,
+      "delete large page",
+    );
+  }
+
   const logout = await fetch(origin + "/api/session/", {
     method: "DELETE",
     headers: { Cookie: cookie, Origin: origin },

@@ -1,6 +1,7 @@
-import { asc, desc, eq, gte, inArray, lte, sql, and } from "drizzle-orm";
+import { asc, desc, eq, gte, lte, sql, and } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/durable-sqlite";
 import { bookmarkTags, bookmarks, tags } from "../db/schema.js";
+import { idIn } from "./id-in.js";
 
 type Db = ReturnType<typeof drizzle>;
 type TagRecord = { id: number; name: string };
@@ -210,33 +211,14 @@ export function mergeMcpTags(db: Db, merges: MergeEntry[]): TagMergeResult[] {
             .returning({ id: tags.id })
             .get()!.id;
         }
-        // Chunk SQL IN parameters for large source arrays without weakening the
-        // per-entry transaction guarantee. Deduplicate affected bookmarks across chunks.
-        const affectedIds = plan.affectedIds;
-        let affected = 0;
-        if (affectedIds.length && affectedIds.length <= 250) {
-          affected =
-            tx
-              .select({ count: countDistinctLinks })
-              .from(bookmarkTags)
-              .where(inArray(bookmarkTags.tagId, affectedIds))
-              .get()?.count ?? 0;
-        } else if (affectedIds.length) {
-          const distinct = new Set<number>();
-          for (let start = 0; start < affectedIds.length; start += 250) {
-            const chunk = affectedIds.slice(start, start + 250);
-            for (const { bookmarkId } of tx
-              .select({ bookmarkId: bookmarkTags.bookmarkId })
-              .from(bookmarkTags)
-              .where(inArray(bookmarkTags.tagId, chunk))
-              .all())
-              distinct.add(bookmarkId);
-          }
-          affected = distinct.size;
-        }
+        const affected =
+          tx
+            .select({ count: countDistinctLinks })
+            .from(bookmarkTags)
+            .where(idIn(bookmarkTags.tagId, plan.affectedIds))
+            .get()?.count ?? 0;
         const moveIds = plan.moved.map((row) => row.id);
-        for (let start = 0; start < moveIds.length; start += 250) {
-          const chunk = moveIds.slice(start, start + 250);
+        if (moveIds.length) {
           tx.insert(bookmarkTags)
             .select(
               tx
@@ -245,12 +227,12 @@ export function mergeMcpTags(db: Db, merges: MergeEntry[]): TagMergeResult[] {
                   tagId: sql<number>`${targetId}`.as("tag_id"),
                 })
                 .from(bookmarkTags)
-                .where(inArray(bookmarkTags.tagId, chunk)),
+                .where(idIn(bookmarkTags.tagId, moveIds)),
             )
             .onConflictDoNothing()
             .run();
-          tx.delete(bookmarkTags).where(inArray(bookmarkTags.tagId, chunk)).run();
-          tx.delete(tags).where(inArray(tags.id, chunk)).run();
+          tx.delete(bookmarkTags).where(idIn(bookmarkTags.tagId, moveIds)).run();
+          tx.delete(tags).where(idIn(tags.id, moveIds)).run();
         }
         if (plan.target && plan.target.name !== entry.target)
           tx.update(tags).set({ name: entry.target }).where(eq(tags.id, plan.target.id)).run();
@@ -285,17 +267,15 @@ export function previewMcpTagMerges(db: Db, merges: MergeEntry[]): TagMergeResul
     .filter((row) => requestedNames.has(row.name) || targetFolds.has(folded(row.name)))
     .map((row) => row.id);
   const links = new Map<number, Set<number>>();
-  for (let start = 0; start < touchedIds.length; start += 250) {
-    const rows = db
-      .select({ tagId: bookmarkTags.tagId, bookmarkId: bookmarkTags.bookmarkId })
-      .from(bookmarkTags)
-      .where(inArray(bookmarkTags.tagId, touchedIds.slice(start, start + 250)))
-      .all();
-    for (const row of rows) {
-      const members = links.get(row.tagId) ?? new Set<number>();
-      members.add(row.bookmarkId);
-      links.set(row.tagId, members);
-    }
+  const rows = db
+    .select({ tagId: bookmarkTags.tagId, bookmarkId: bookmarkTags.bookmarkId })
+    .from(bookmarkTags)
+    .where(idIn(bookmarkTags.tagId, touchedIds))
+    .all();
+  for (const row of rows) {
+    const members = links.get(row.tagId) ?? new Set<number>();
+    members.add(row.bookmarkId);
+    links.set(row.tagId, members);
   }
   let syntheticId = -1;
   return merges.map((original) => {
