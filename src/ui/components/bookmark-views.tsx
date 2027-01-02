@@ -8,7 +8,7 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { ArrowTopRightOnSquareIcon, EllipsisHorizontalIcon } from "@heroicons/react/24/outline";
-import { MasterDetail, SiteIcon, siteHue } from "@sphr2k/app-kit/react";
+import { DomainName, MasterDetail, SiteIcon, siteHue } from "@sphr2k/app-kit/react";
 import { useState } from "react";
 import type { BookmarkDTO } from "../../contract/schemas.js";
 import { normalizeSiteHost } from "../../shared/site-host.js";
@@ -34,7 +34,7 @@ export const nameOf = ({ title, url }: BookmarkDTO) => title || url;
 function siteOf(url: string) {
   const host = normalizeSiteHost(url);
   return {
-    host: host ?? (URL.canParse(url) && new URL(url).hostname) ?? url,
+    host: host ?? (URL.canParse(url) ? new URL(url).hostname : url),
     icon: host && `/icons/${host}`,
   };
 }
@@ -148,7 +148,9 @@ function BookmarkCard({ bookmark, actions }: { bookmark: BookmarkDTO; actions: B
       <HStack justify="between" align="center" gap={2}>
         <HStack align="center" gap={2} className="bookmark-site">
           <Icon url={bookmark.url} onAccent={setAccent} />
-          <Text color="secondary">{host}</Text>
+          <Text color="secondary">
+            <DomainName name={host} />
+          </Text>
         </HStack>
         <ActionMenu bookmark={bookmark} actions={actions} />
       </HStack>
@@ -185,7 +187,7 @@ export function ListView({ bookmarks, actions }: ViewProps) {
             key={bookmark.id}
             startContent={<Icon url={bookmark.url} />}
             label={<Title bookmark={bookmark} actions={actions} />}
-            description={bookmark.description || siteOf(bookmark.url).host}
+            description={bookmark.description || <DomainName name={siteOf(bookmark.url).host} />}
             endContent={
               <HStack align="center" gap={3}>
                 {!isPhone && (
@@ -236,7 +238,9 @@ function Details({ bookmark, actions }: { bookmark: BookmarkDTO; actions: Bookma
         <HStack justify="between" align="center" gap={2}>
           <HStack align="center" gap={2} className="bookmark-site">
             <Icon url={bookmark.url} />
-            <Text color="secondary">{siteOf(bookmark.url).host}</Text>
+            <Text color="secondary">
+              <DomainName name={siteOf(bookmark.url).host} />
+            </Text>
           </HStack>
           <ActionMenu bookmark={bookmark} actions={actions} />
         </HStack>

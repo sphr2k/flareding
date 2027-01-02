@@ -15,7 +15,7 @@
         "@orpc/openapi": "2.0.1",
         "@orpc/server": "2.0.1",
         "@orpc/tanstack-query": "2.0.1",
-        "@sphr2k/app-kit": "github:sphr2k/app-kit#v1.1.0",
+        "@sphr2k/app-kit": "github:sphr2k/app-kit#v1.2.0",
         "@stylexjs/stylex": "0.19.2",
         "@tanstack/react-query": "5.109.0",
         "@tanstack/react-router": "1.172.1",
@@ -423,7 +423,7 @@
 
     "@speed-highlight/core": ["@speed-highlight/core@1.2.24", "", {}, "sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw=="],
 
-    "@sphr2k/app-kit": ["@sphr2k/app-kit@github:sphr2k/app-kit#644f93e", { "peerDependencies": { "@astryxdesign/core": "0.7.38-canary.g5a6123c", "@astryxdesign/theme-neutral": "0.7.38-canary.g5a6123c", "@cloudflare/vite-plugin": "2.2.3", "@heroicons/react": "^2.2.0", "@orpc/client": "2.0.1", "@orpc/contract": "2.0.1", "@orpc/server": "2.0.1", "@stylexjs/stylex": "^0.19.2", "@tanstack/react-query": "^5.109.0", "jose": "6.3.1", "next-themes": "^0.4.6", "react": "^19.2", "react-dom": "^19.2" }, "optionalPeers": ["@astryxdesign/core", "@astryxdesign/theme-neutral", "@cloudflare/vite-plugin", "@heroicons/react", "@orpc/client", "@orpc/contract", "@orpc/server", "@stylexjs/stylex", "@tanstack/react-query", "jose", "next-themes", "react", "react-dom"] }, "sphr2k-app-kit-644f93e", "sha512-J5f9oG/Rr/2kZPP6zqyvA5C6JtjrkPaNSm1DVZcnD9bD9Dd7cRXEvWdjko1oQ7KUlLzSV004dyNYH2gzZQ6vIg=="],
+    "@sphr2k/app-kit": ["@sphr2k/app-kit@github:sphr2k/app-kit#6ac3206", { "peerDependencies": { "@astryxdesign/core": "0.7.38-canary.g5a6123c", "@astryxdesign/theme-neutral": "0.7.38-canary.g5a6123c", "@cloudflare/vite-plugin": "2.2.3", "@heroicons/react": "^2.2.0", "@orpc/client": "2.0.1", "@orpc/contract": "2.0.1", "@orpc/server": "2.0.1", "@stylexjs/stylex": "^0.19.2", "@tanstack/react-query": "^5.109.0", "jose": "6.3.1", "next-themes": "^0.4.6", "react": "^19.2", "react-dom": "^19.2" }, "optionalPeers": ["@astryxdesign/core", "@astryxdesign/theme-neutral", "@cloudflare/vite-plugin", "@heroicons/react", "@orpc/client", "@orpc/contract", "@orpc/server", "@stylexjs/stylex", "@tanstack/react-query", "jose", "next-themes", "react", "react-dom"] }, "sphr2k-app-kit-6ac3206", "sha512-6seONPrNmOPj/NCDb7llHM+eNViyByux8EkiyveXd88YdQpsMovGJ4+G/8WTV1eyHSLdXXh81IEA+ikmimq1cw=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 

@@ -269,10 +269,16 @@ try {
   await page.keyboard.press("Escape");
   await view.waitFor({ state: "hidden" });
 
-  // Inbox and archive.
+  // Inbox and archive, with only the current destination marked active.
+  const activeNav = () =>
+    page
+      .locator("nav a[aria-current='page']")
+      .evaluateAll((links) => links.map((link) => link.textContent));
+  assert.deepEqual(await activeNav(), ["Bookmarks"]);
   await act("Synthetic edited bookmark", "Move to inbox");
   await page.getByRole("link", { name: "Inbox" }).click();
   await bookmark("Synthetic edited bookmark").waitFor();
+  assert.deepEqual(await activeNav(), ["Inbox"]);
   await gone("Synthetic bookmark 2");
   await act("Synthetic edited bookmark", "Mark as read");
   await gone("Synthetic edited bookmark");
@@ -280,6 +286,7 @@ try {
   await act("Synthetic edited bookmark", "Archive");
   await gone("Synthetic edited bookmark");
   await page.getByRole("link", { name: "Archive", exact: true }).click();
+  assert.deepEqual(await activeNav(), ["Archive"]);
   await act("Synthetic edited bookmark", "Restore");
   await gone("Synthetic edited bookmark");
   await page.getByRole("link", { name: "Bookmarks", exact: true }).click();
@@ -320,11 +327,11 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // The token loads only on request.
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Settings" }).click();
+  // The token loads only on request. Settings is in the top navigation.
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   const field = page.getByLabel("API token", { exact: true }).last();
   await field.waitFor();
+  assert.deepEqual(await activeNav(), ["Settings"]);
   assert.notEqual(await field.inputValue(), token);
   await page.screenshot({ path: ".cloudflare/ui-settings.png" });
   await page.getByRole("button", { name: "Show and copy API token" }).click();

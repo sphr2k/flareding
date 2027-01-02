@@ -4,6 +4,7 @@ import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { FormActions } from "@sphr2k/app-kit/react";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { BookmarkDTO } from "../../contract/schemas.js";
@@ -164,16 +165,12 @@ function BookmarkForm({
         />
         <TextArea label="Notes" width="100%" value={notes} onChange={setNotes} />
         {error && <Banner role="alert" status="error" title={error.message} />}
-        <HStack gap={2} justify="end">
-          <Button label="Cancel" variant="ghost" isDisabled={isPending} onClick={onCancel} />
-          <Button
-            type="submit"
-            label="Save"
-            variant="primary"
-            isLoading={isPending}
-            isDisabled={!canSave}
-          />
-        </HStack>
+        <FormActions
+          onCancel={onCancel}
+          submitLabel="Save"
+          isPending={isPending}
+          canSubmit={canSave}
+        />
       </VStack>
     </form>
   );
