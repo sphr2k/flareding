@@ -2,15 +2,24 @@
   padding-block: 12px 64px;
 }
 
-/* Cards of one row have the same height, with the tags at the bottom. */
+/* Cards of one row have the same height. */
 .bookmark-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
   height: 100%;
 }
-.bookmark-card > .tags {
-  margin-top: auto;
+.bookmark-title,
+.bookmark-title > .bookmark-text {
+  min-width: 0;
+}
+/* The button is higher than a line of the title. It must not add to the space below. */
+.bookmark-title > a {
+  flex: none;
+  margin-block: -2px;
+}
+.list-tags {
+  width: clamp(140px, 28vw, 360px);
 }
 .bookmark-site {
   min-width: 0;

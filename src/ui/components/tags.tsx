@@ -1,3 +1,4 @@
+import { OverflowList } from "@astryxdesign/core/OverflowList";
 import { Text } from "@astryxdesign/core/Text";
 import { HStack } from "@astryxdesign/core/Stack";
 import { Token } from "@astryxdesign/core/Token";
@@ -60,28 +61,36 @@ export function TagInput({
   );
 }
 
-/** The tags of a bookmark. A click filters by the tag. */
+/** The tags of a bookmark. A click filters by the tag. On a single line, "+x" counts those without space. */
 export function Tags({
   names,
-  max = names.length,
+  isSingleLine = false,
   onPick,
 }: {
   names: string[];
-  max?: number;
+  isSingleLine?: boolean;
   onPick: (tag: string) => void;
 }) {
   if (!names.length) return null;
-  const hidden = names.slice(max);
+  const tokens = names.map((name) => (
+    <Token key={name} size="sm" label={name} onClick={() => onPick(name)} />
+  ));
+  if (!isSingleLine)
+    return (
+      <HStack gap={1} wrap="wrap" align="center">
+        {tokens}
+      </HStack>
+    );
   return (
-    <HStack className="tags" gap={1} wrap="wrap" align="center">
-      {names.slice(0, max).map((name) => (
-        <Token key={name} size="sm" label={name} onClick={() => onPick(name)} />
-      ))}
-      {hidden.length > 0 && (
-        <span title={hidden.join(", ")}>
+    <OverflowList
+      gap={1}
+      overflowRenderer={(hidden) => (
+        <span title={hidden.map(({ index }) => names[index]).join(", ")}>
           <Text color="secondary">+{hidden.length}</Text>
         </span>
       )}
-    </HStack>
+    >
+      {tokens}
+    </OverflowList>
   );
 }

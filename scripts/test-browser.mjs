@@ -84,7 +84,7 @@ try {
       notes: i === 8 ? "First line\nSecond line" : "",
       tag_names:
         i === 7
-          ? ["one", "two", "three", "four", "five"]
+          ? ["one", "two", "three", "four", "five", "kubernetes", "observability", "self-hosted"]
           : i % 2
             ? ["cloudflare", "sqlite"]
             : ["typescript", "docs"],
@@ -124,7 +124,7 @@ try {
       : route.fulfill({ contentType: "image/png", body: png });
   });
 
-  const bookmark = (title) => page.getByRole("link", { name: title, exact: true });
+  const bookmark = (title) => page.getByRole("link", { name: `Open ${title}`, exact: true });
   const gone = (title) => bookmark(title).waitFor({ state: "hidden" });
   const search = page.getByLabel("Search", { exact: true });
   const tags = page.getByRole("search").getByRole("combobox", { name: "Tags" });
@@ -140,6 +140,28 @@ try {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
   await bookmark("Synthetic bookmark 1").waitFor({ timeout: 60_000 });
   await page.getByText("8 saved").waitFor();
+
+  // A line shows as many tags as fit, and the space above and below a description is the same.
+  const card = page.getByRole("listitem").filter({ hasText: "Synthetic bookmark 7" });
+  const more = card.getByText(/^\+\d+$/).filter({ visible: true });
+  const hiddenAt = async (width) => {
+    await page.setViewportSize({ width, height: 900 });
+    await delay(300);
+    return Number(await more.innerText());
+  };
+  const [wide, narrow] = [await hiddenAt(1440), await hiddenAt(340)];
+  assert.ok(wide > 0 && narrow > wide, `hidden tags: ${wide} at 1440px, ${narrow} at 340px`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const gaps = await card.evaluate((element) => {
+    const box = (node) => node.getBoundingClientRect();
+    const description = box(element.querySelector("p"));
+    const title = box(element.querySelector(".bookmark-title > .bookmark-text"));
+    const tag = [...element.querySelectorAll("button")].filter(
+      (node) => node.textContent === "five" && getComputedStyle(node).visibility !== "hidden",
+    )[0];
+    return [description.top - title.bottom, box(tag).top - description.bottom];
+  });
+  assert.ok(Math.abs(gaps[0] - gaps[1]) <= 1, `uneven space: ${gaps}`);
 
   // Search by text. The address keeps it.
   await page.keyboard.press("/");
@@ -173,7 +195,7 @@ try {
   await pick("Sort by", "Title");
   await page.waitForURL((url) => url.searchParams.get("sort") === "title_asc");
   await page.waitForFunction(
-    () => document.querySelector('[role="listitem"] a')?.textContent === "Synthetic bookmark 1",
+    () => document.querySelector('[role="listitem"] a')?.ariaLabel === "Open Synthetic bookmark 1",
   );
   await search.fill("nothing has this text");
   await page.getByRole("heading", { name: "No matching bookmarks" }).waitFor();
@@ -220,6 +242,18 @@ try {
   await bookmark("Synthetic edited bookmark").waitFor();
   const edited = await (await api("GET", `/api/bookmarks/${added.id}/`)).json();
   assert.deepEqual([...edited.tag_names].sort(), [newTag, "typed"].sort());
+
+  // The title shows the bookmark, the button next to it leads to the website.
+  assert.equal(await bookmark("Synthetic edited bookmark").getAttribute("href"), address);
+  await page.getByRole("button", { name: "Synthetic edited bookmark", exact: true }).click();
+  const view = page.getByRole("dialog", { name: "Synthetic edited bookmark" });
+  await view.getByText("Synthetic description").waitFor();
+  await delay(400); // The dialog fades in.
+  await page.screenshot({ path: ".cloudflare/ui-dialog.png" });
+  await view.getByRole("button", { name: "Edit" }).click();
+  await edit.waitFor();
+  await page.keyboard.press("Escape");
+  await edit.waitFor({ state: "hidden" });
 
   // Inbox and archive.
   await act("Synthetic edited bookmark", "Move to inbox");

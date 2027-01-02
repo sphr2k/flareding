@@ -19,6 +19,7 @@ import { api, refreshBookmarks } from "../api.js";
 import { BookmarkForm } from "../components/bookmark-form.js";
 import {
   type BookmarkActions,
+  BookmarkDialog,
   CardsView,
   DetailsView,
   ListView,
@@ -123,7 +124,10 @@ export function BookmarksPage({
   const archive = useMutation(api.bookmarks.archive.mutationOptions(refreshBookmarks));
   const restore = useMutation(api.bookmarks.unarchive.mutationOptions(refreshBookmarks));
   const remove = useMutation(api.bookmarks.delete.mutationOptions(refreshBookmarks));
+  const [viewedId, setViewedId] = useState<number>();
+  const viewed = data?.results.find(({ id }) => id === viewedId);
   const actions: BookmarkActions = {
+    onView: ({ id }) => setViewedId(id),
     onPickTag: (tag) => filter({ tags: [...new Set([...tags, tag])].slice(0, MAX_TAGS) }),
     onEdit: (bookmark) => setForm({ bookmark }),
     onToggleRead: ({ id, unread }) => update.mutate({ id, unread: !unread }),
@@ -211,6 +215,13 @@ export function BookmarksPage({
           totalItems={data.count}
           pageSize={PAGE_SIZE}
           onChange={(next) => filter({ page: next === 1 ? undefined : next })}
+        />
+      )}
+      {viewed && (
+        <BookmarkDialog
+          bookmark={viewed}
+          actions={actions}
+          onClose={() => setViewedId(undefined)}
         />
       )}
       {form && <BookmarkForm bookmark={form.bookmark} onClose={() => setForm(undefined)} />}
