@@ -1,6 +1,4 @@
-import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Grid } from "@astryxdesign/core/Grid";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -76,7 +74,7 @@ function Icon({
   );
 }
 
-function OpenButton({ bookmark }: { bookmark: BookmarkDTO }) {
+export function OpenButton({ bookmark }: { bookmark: BookmarkDTO }) {
   return (
     <IconButton
       as="a"
@@ -246,67 +244,27 @@ function Details({ bookmark, actions }: { bookmark: BookmarkDTO; actions: Bookma
           <Heading level={2}>{nameOf(bookmark)}</Heading>
           <OpenButton bookmark={bookmark} />
         </HStack>
-        <DetailFields bookmark={bookmark} actions={actions} />
+        <DetailFields bookmark={bookmark} onPickTag={actions.onPickTag} />
       </VStack>
     </Card>
   );
 }
 
-/** Shows one bookmark without changing it. */
-export function BookmarkDialog({
+/** What a bookmark has besides its title, in the order of the form. */
+export function DetailFields({
   bookmark,
-  actions,
-  onClose,
+  onPickTag,
 }: {
   bookmark: BookmarkDTO;
-  actions: BookmarkActions;
-  onClose: () => void;
+  onPickTag: (tag: string) => void;
 }) {
-  const close = (isOpen: boolean) => isOpen || onClose();
-  return (
-    <Dialog isOpen onOpenChange={close} width={560} padding={5}>
-      <DialogHeader
-        title={nameOf(bookmark)}
-        onOpenChange={close}
-        endContent={
-          <HStack gap={1}>
-            <OpenButton bookmark={bookmark} />
-            <Button
-              label="Edit"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                onClose();
-                actions.onEdit(bookmark);
-              }}
-            />
-          </HStack>
-        }
-      />
-      <VStack gap={4} className="bookmark-text">
-        <DetailFields
-          bookmark={bookmark}
-          actions={{
-            ...actions,
-            onPickTag: (tag) => {
-              onClose();
-              actions.onPickTag(tag);
-            },
-          }}
-        />
-      </VStack>
-    </Dialog>
-  );
-}
-
-function DetailFields({ bookmark, actions }: { bookmark: BookmarkDTO; actions: BookmarkActions }) {
   return (
     <>
-      {bookmark.description && <Text as="p">{bookmark.description}</Text>}
       <Link href={bookmark.url} target="_blank" rel="noreferrer">
         {bookmark.url}
       </Link>
-      <Tags names={bookmark.tag_names} onPick={actions.onPickTag} />
+      {bookmark.description && <Text as="p">{bookmark.description}</Text>}
+      <Tags names={bookmark.tag_names} onPick={onPickTag} />
       {bookmark.notes && (
         <VStack gap={1}>
           <Heading level={3}>Notes</Heading>

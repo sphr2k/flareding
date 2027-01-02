@@ -16,10 +16,9 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { BookmarkDTO } from "../../contract/schemas.js";
 import { api, refreshBookmarks } from "../api.js";
-import { BookmarkForm } from "../components/bookmark-form.js";
+import { BookmarkDialog } from "../components/bookmark-dialog.js";
 import {
   type BookmarkActions,
-  BookmarkDialog,
   CardsView,
   DetailsView,
   ListView,
@@ -117,19 +116,18 @@ export function BookmarksPage({
     if (isBehindEnd) filter({ page: Math.ceil(data.count / PAGE_SIZE) || undefined }, true);
   });
 
-  const [form, setForm] = useState<{ bookmark?: BookmarkDTO }>();
-  useAddShortcut(() => setForm({}));
+  const [dialog, setDialog] = useState<{ bookmark?: BookmarkDTO; startsEditing: boolean }>();
+  const add = () => setDialog({ startsEditing: true });
+  useAddShortcut(add);
   const [deleting, setDeleting] = useState<BookmarkDTO>();
   const update = useMutation(api.bookmarks.update.mutationOptions(refreshBookmarks));
   const archive = useMutation(api.bookmarks.archive.mutationOptions(refreshBookmarks));
   const restore = useMutation(api.bookmarks.unarchive.mutationOptions(refreshBookmarks));
   const remove = useMutation(api.bookmarks.delete.mutationOptions(refreshBookmarks));
-  const [viewedId, setViewedId] = useState<number>();
-  const viewed = data?.results.find(({ id }) => id === viewedId);
   const actions: BookmarkActions = {
-    onView: ({ id }) => setViewedId(id),
+    onView: (bookmark) => setDialog({ bookmark, startsEditing: false }),
     onPickTag: (tag) => filter({ tags: [...new Set([...tags, tag])].slice(0, MAX_TAGS) }),
-    onEdit: (bookmark) => setForm({ bookmark }),
+    onEdit: (bookmark) => setDialog({ bookmark, startsEditing: true }),
     onToggleRead: ({ id, unread }) => update.mutate({ id, unread: !unread }),
     onToggleArchive: ({ id, is_archived }) => (is_archived ? restore : archive).mutate({ id }),
     onDelete: setDeleting,
@@ -146,7 +144,7 @@ export function BookmarksPage({
             label="Add bookmark"
             variant="primary"
             icon={<PlusIcon width={18} />}
-            onClick={() => setForm({})}
+            onClick={add}
           />
         }
       />
@@ -217,14 +215,13 @@ export function BookmarksPage({
           onChange={(next) => filter({ page: next === 1 ? undefined : next })}
         />
       )}
-      {viewed && (
+      {dialog && (
         <BookmarkDialog
-          bookmark={viewed}
-          actions={actions}
-          onClose={() => setViewedId(undefined)}
+          {...dialog}
+          onPickTag={actions.onPickTag}
+          onClose={() => setDialog(undefined)}
         />
       )}
-      {form && <BookmarkForm bookmark={form.bookmark} onClose={() => setForm(undefined)} />}
       <AlertDialog
         isOpen={!!deleting}
         onOpenChange={(isOpen) => isOpen || setDeleting(undefined)}

@@ -28,6 +28,10 @@
 .bookmark-text {
   overflow-wrap: anywhere;
 }
+/* The top stays in place when the form makes the dialog higher. */
+.bookmark-dialog {
+  margin-block: 8dvh auto;
+}
 .bookmark-notes {
   white-space: pre-wrap;
 }

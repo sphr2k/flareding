@@ -250,10 +250,24 @@ try {
   await view.getByText("Synthetic description").waitFor();
   await delay(400); // The dialog fades in.
   await page.screenshot({ path: ".cloudflare/ui-dialog.png" });
+  // Reading and editing are one dialog, which stays in place.
+  const place = async () => {
+    const { x, y, width } = await page.getByRole("dialog").boundingBox();
+    return [x, y, width].map(Math.round);
+  };
+  const before = await place();
   await view.getByRole("button", { name: "Edit" }).click();
   await edit.waitFor();
+  assert.deepEqual(await place(), before);
+  await page.screenshot({ path: ".cloudflare/ui-dialog-edit.png" });
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await view.waitFor();
+  await page.keyboard.press("Enter"); // The focus is on the button again.
+  await edit.getByLabel("Description").fill("Synthetic changed description");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await view.getByText("Synthetic changed description").waitFor();
   await page.keyboard.press("Escape");
-  await edit.waitFor({ state: "hidden" });
+  await view.waitFor({ state: "hidden" });
 
   // Inbox and archive.
   await act("Synthetic edited bookmark", "Move to inbox");
