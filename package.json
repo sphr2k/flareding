@@ -21,9 +21,10 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
-    "@orpc/openapi": "2.0.0-beta.55",
-    "@orpc/server": "2.0.0-beta.55",
-    "@orpc/tanstack-query": "2.0.0-beta.55",
+    "@orpc/contract": "2.0.1",
+    "@orpc/mcp": "2.0.1",
+    "@orpc/openapi": "2.0.1",
+    "@orpc/server": "2.0.1",
     "@react-spectrum/s2": "1.9.0",
     "@tanstack/react-query": "5.109.0",
     "@tanstack/react-router": "1.172.1",

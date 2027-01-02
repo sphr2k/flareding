@@ -23,7 +23,7 @@ import type {
   BundleCreate,
   BundlePatch,
   TagDTO,
-} from "../api/linkding/v1/contract.js";
+} from "../contract/schemas.js";
 import { searchPredicate } from "../api/linkding/v1/search.js";
 import type { Env } from "../env.js";
 import { safeIconPath } from "../shared/site-host.js";

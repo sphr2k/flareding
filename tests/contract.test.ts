@@ -1,17 +1,17 @@
-import { flaredingV1BookmarkSearchInput } from "../src/api/flareding/v1/contract.js";
 import { describe, expect, it } from "vite-plus/test";
 import {
   bookmarkCreate,
   bookmarkPatch,
   bookmarkDto,
   bookmarkPageInput,
+  bookmarkSearch,
   tagPageInput,
   tagPageOutput,
-} from "../src/api/linkding/v1/contract.js";
+} from "../src/contract/schemas.js";
 import { paginationLinks } from "../src/api/linkding/v1/pagination.js";
 import { withAbsoluteFavicon } from "../src/api/linkding/v1/favicon-url.js";
 
-describe("additive Flareding v1 overlay contract", () => {
+describe("tag visibility", () => {
   it("types and validates include_archived on the public tag route", () => {
     expect(tagPageInput.parse({}).include_archived).toBe(false);
     expect(tagPageInput.parse({ include_archived: "true" }).include_archived).toBe(true);
@@ -27,10 +27,10 @@ describe("additive Flareding v1 overlay contract", () => {
   });
 });
 
-describe("Flareding v1 multi-tag search contract", () => {
+describe("multi-tag search", () => {
   it("validates bounded AND tags, whitespace and collection without changing Linkding", () => {
     expect(
-      flaredingV1BookmarkSearchInput.parse({
+      bookmarkSearch.parse({
         query: " kafka ",
         tags: ["Kubernetes", "two words"],
         view: "unread",
@@ -39,14 +39,12 @@ describe("Flareding v1 multi-tag search contract", () => {
       query: "kafka",
       tags: ["Kubernetes", "two words"],
       view: "unread",
-      limit: 60,
+      limit: 20,
     });
-    expect(flaredingV1BookmarkSearchInput.safeParse({ tags: Array(13).fill("x") }).success).toBe(
-      false,
-    );
-    expect(flaredingV1BookmarkSearchInput.safeParse({ view: "invalid" }).success).toBe(false);
-    expect(flaredingV1BookmarkSearchInput.safeParse({ bundle: 0 }).success).toBe(false);
-    expect(flaredingV1BookmarkSearchInput.parse({ bundle: 42 }).bundle).toBe(42);
+    expect(bookmarkSearch.safeParse({ tags: Array(13).fill("x") }).success).toBe(false);
+    expect(bookmarkSearch.safeParse({ view: "invalid" }).success).toBe(false);
+    expect(bookmarkSearch.safeParse({ bundle: 0 }).success).toBe(false);
+    expect(bookmarkSearch.parse({ bundle: 42 }).bundle).toBe(42);
     expect(Object.keys(bookmarkPageInput.shape)).not.toContain("tags");
   });
 });

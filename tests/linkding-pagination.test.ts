@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
-import { pageInput } from "../src/api/linkding/v1/contract.js";
+import { pageInput } from "../src/contract/schemas.js";
 import { paginationLinks } from "../src/api/linkding/v1/pagination.js";
 
 const fixture = JSON.parse(

@@ -10,7 +10,7 @@ import { InlineAlert } from "@react-spectrum/s2/InlineAlert";
 import { style } from "@react-spectrum/s2/style" with { type: "macro" };
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { BookmarkDTO } from "../../api/linkding/v1/contract.js";
+import type { BookmarkDTO } from "../../contract/schemas.js";
 import { getActiveTagSuggestions } from "../lib/flareding-v1-client.js";
 
 export interface BookmarkInput {

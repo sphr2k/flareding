@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, Content, Footer, Text } from "@react-spectrum/s2/CardView";
 import { ActionMenu, MenuItem } from "@react-spectrum/s2/ActionMenu";
 import { style } from "@react-spectrum/s2/style" with { type: "macro" };
-import type { BookmarkDTO } from "../../api/linkding/v1/contract.js";
+import type { BookmarkDTO } from "../../contract/schemas.js";
 import { SiteIcon } from "./SiteIcon.js";
 import { BookmarkTags } from "./BookmarkTags.js";
 import { normalizeSiteHost, siteCardBackground } from "../lib/site-icon.js";

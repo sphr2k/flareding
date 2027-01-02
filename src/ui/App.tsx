@@ -16,8 +16,7 @@ import { CollectionToolbar } from "./components/CollectionToolbar.js";
 import { BookmarkDialog } from "./components/BookmarkDialog.js";
 import { SettingsDialog } from "./components/SettingsDialog.js";
 import { BookmarkCard } from "./components/BookmarkCard.js";
-import type { BookmarkDTO } from "../api/linkding/v1/contract.js";
-import { flaredingV1BookmarkSearchOutput } from "../api/flareding/v1/contract.js";
+import { bookmarkDto, type BookmarkDTO } from "../contract/schemas.js";
 import {
   readSearchState,
   writeSearchState,
@@ -27,8 +26,6 @@ import {
 
 interface BookmarkPage {
   count: number;
-  next: string | null;
-  previous: string | null;
   results: BookmarkDTO[];
 }
 
@@ -66,7 +63,8 @@ async function getBookmarks(
   });
   if (!response.ok)
     throw new Error(response.status === 401 ? "Session expired" : "Could not load bookmarks");
-  return flaredingV1BookmarkSearchOutput.parse(await response.json());
+  const page = (await response.json()) as BookmarkPage;
+  return { count: page.count, results: bookmarkDto.array().parse(page.results) };
 }
 
 interface Bundle {
@@ -445,7 +443,7 @@ function BookmarkManager({
                   )}
                 </CardView>
               )}
-              {(offset > 0 || data.next) && (
+              {(offset > 0 || offset + 60 < data.count) && (
                 <div
                   className={style({
                     display: "flex",
@@ -466,7 +464,7 @@ function BookmarkManager({
                   </span>
                   <Button
                     variant="secondary"
-                    isDisabled={!data.next}
+                    isDisabled={offset + 60 >= data.count}
                     onPress={() => setOffset(offset + 60)}
                   >
                     Next

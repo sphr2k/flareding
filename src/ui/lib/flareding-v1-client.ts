@@ -1,4 +1,4 @@
-import { tagPageOutput } from "../../api/linkding/v1/contract.js";
+import { tagPageOutput } from "../../contract/schemas.js";
 
 /** Typed, runtime-validated client for the tag suggestion endpoint. */
 export async function getActiveTagSuggestions(query: string, signal?: AbortSignal) {
