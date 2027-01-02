@@ -12,10 +12,9 @@ Primary references:
 - [Pagination configuration](https://github.com/sissbruecker/linkding/blob/v1.47.0/bookmarks/settings/base.py)
 - [Locked dependencies](https://github.com/sissbruecker/linkding/blob/v1.47.0/uv.lock)
 
-Versioned source for this upstream contract: `src/api/linkding/v1/`.
-Flareding-specific extensions can live in `src/api/flareding/v1/` and share
-the public `/api/` router. The public tag list intentionally filters out
-archived-only and unused tags by default. See [API boundaries](api-architecture.md).
+The operations are part of the contract in `src/contract/`. Formats that only
+linkding needs are in `src/api/linkding/v1/`. The public tag list intentionally filters out
+archived-only and unused tags by default. See [API architecture](api-architecture.md).
 
 ## Pagination
 

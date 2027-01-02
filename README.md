@@ -11,9 +11,8 @@ Adobe React Spectrum 2 web UI. The remaining differences are documented in the
 - Runtime: Cloudflare Worker + one SQLite Durable Object per account, native DO RPC.
 - Persistence: Drizzle 1.x durable-sqlite and versioned Drizzle Kit migrations.
 - Validation: Zod 4 CRUD validators generated from Drizzle. Separate linkding field mappings only.
-- HTTP: oRPC v2 OpenAPIHandler; upstream-compatible Linkding v1 routes live in
-  `src/api/linkding/v1/`. Additive, typed Flareding v1 extensions live in
-  `src/api/flareding/v1/` and use the same public `/api/` router. See
+- API: one oRPC v2 contract in `src/contract/`, served as linkding-compatible
+  REST below `/api/` and as MCP tools. See
   [API architecture](docs/api-architecture.md).
 - UI: React 19 + Adobe React Spectrum 2. No Tailwind, shadcn or duplicate UI kit.
 - Tooling: Bun 1.4.3, TypeScript 7 via bun check, Vite+ tests/lint/format, cf CLI.
@@ -296,8 +295,7 @@ a native ComboBox for unified search and a compact Account ActionMenu for
 Settings and Logout. Selected tag filters are rendered in a separate, removable
 Spectrum TagGroup below the search field; they are not embedded into a faux
 compound input. The search accepts `tag:` syntax and forwards multiple tags
-with AND semantics through the typed Flareding v1 overlay without modifying the
-Linkding v1 API. Query, selected tags, collection and page are URL-shareable.
+with AND semantics to `bookmarks.search`. Query, selected tags, collection and page are URL-shareable.
 
 - A single native Spectrum CardView is used at every viewport size. The former
   ListView and cards/list switch were deliberately removed.
@@ -358,14 +356,13 @@ fetches if the edge cache is not available.
 ## Native MCP
 
 `GET/POST /mcp` is routed to the Cloudflare Worker before static assets. The
-native, stateless MCP v2 Server uses Cloudflare Agents `createMcpHandler` and
-the **same** `BOOKMARKS.getByName("default")` Durable Object RPCs as the linkding
-REST API; no duplicate bookmarks, HTTP self-calls or MCP Durable Object.
+stateless MCP v2 server uses Cloudflare Agents `createMcpHandler`. `@orpc/mcp`
+publishes the tools from the contract, with the same handlers as the REST API.
 
 Tools: `search_bookmarks`, `get_bookmark`, `create_bookmark` (URL upsert),
-`update_bookmark`, `archive_bookmark`, `delete_bookmark`, `list_tags`,
-`merge_tags` and `delete_tags`. Bookmark search uses bounded pagination
-(1–50 results); tag listing permits 1–500 rows. Tag merge/deletion are marked
+`update_bookmark`, `archive_bookmarks`, `delete_bookmark`, `list_bundles`,
+`upsert_bundle`, `list_tags`, `merge_tags` and `delete_tags`. Bookmark search
+uses bounded pagination (1–100 results); tag listing permits 1–500 rows. Tag merge/deletion are marked
 destructive. Text matching is substring-based, not yet full-text search.
 
 Cloudflare Access protects only the deployed MCP path, not `/api/*` or the

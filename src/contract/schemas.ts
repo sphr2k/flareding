@@ -1,16 +1,14 @@
 import { createInsertSchema } from "drizzle-orm/zod";
-import { bundles } from "../../../db/schema.js";
+import { bundles } from "../db/schema.js";
 import { z } from "zod";
-import {
-  bookmarkInsertSchema,
-  bookmarkUpdateSchema,
-  tagInsertSchema,
-} from "../../../db/validation.js";
+import { bookmarkInsertSchema, bookmarkUpdateSchema, tagInsertSchema } from "../db/validation.js";
 
 /**
- * External linkding DTOs intentionally differ from the Drizzle column names.
- * Shared database fields retain their automatically generated Zod validators.
+ * What a client sees. The field names are those of linkding, for all transports, and intentionally differ from the
+ * Drizzle columns. Shared database fields retain their automatically generated Zod validators.
  */
+export const id = z.coerce.number<number>().int().positive();
+
 const editable = bookmarkInsertSchema.pick({
   url: true,
   title: true,
@@ -146,6 +144,18 @@ export const pageOutput = <T extends z.ZodType>(item: T) =>
 
 export const tagPageOutput = pageOutput(tagDto);
 
+/** Search of the web UI and MCP: every tag has to match. Without the query syntax of linkding. */
+export const bookmarkSearch = z
+  .object({
+    query: z.string().trim().max(1000).default(""),
+    tags: z.array(z.string().trim().min(1).max(120)).max(12).default([]),
+    bundle: z.number().int().positive().optional(),
+    view: z.enum(["all", "unread", "archived"]).default("all"),
+    limit: z.number().int().min(1).max(100).default(20),
+    offset: z.number().int().min(0).default(0),
+  })
+  .strict();
+
 export type BookmarkCreate = z.infer<typeof bookmarkCreate>;
 export type BookmarkPatch = z.infer<typeof bookmarkPatch>;
 export type BookmarkDTO = z.infer<typeof bookmarkDto>;
@@ -161,5 +171,19 @@ export const bundleCreate = createInsertSchema(bundles, {
   .omit({ id: true, date_created: true, date_modified: true })
   .partial({ order: true });
 export const bundlePatch = bundleCreate.partial();
+const yesNoOff = z.enum(["yes", "no", "off"]);
+export const bundleDto = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  search: z.string(),
+  any_tags: z.string(),
+  all_tags: z.string(),
+  excluded_tags: z.string(),
+  filter_unread: yesNoOff,
+  filter_shared: yesNoOff,
+  order: z.number().int(),
+  date_created: z.iso.datetime(),
+  date_modified: z.iso.datetime(),
+});
 export type BundleCreate = z.infer<typeof bundleCreate>;
 export type BundlePatch = z.infer<typeof bundlePatch>;

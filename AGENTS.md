@@ -1,25 +1,23 @@
 # Flareding – Agent Instructions
 
-## API boundaries: Linkding compatibility vs. additive Flareding overlays
+## API: one contract
 
-- The **Linkding v1** API contracts/routes live exclusively in
-  `src/api/linkding/v1/` and preserve the upstream-style `/api/bookmarks/`,
-  `/api/tags/`, etc. Public compatibility is pinned to linkding v1.47.0.
-- A Flareding feature **must not change Linkding request/response schemas or
-  semantics**. Keep compatibility behavior untouched and add new behavior under
-  `src/api/flareding/v1/` with explicit versioned `/api/flareding/v1/*`
-  routes, Zod schemas and typed frontend clients. Never add vendor-specific
-  query parameters to a Linkding endpoint to implement a Flareding feature.
-- The versioned overlay may reuse Linkding DTOs and shared database services,
-  but not modify upstream DTOs. Changes to an existing overlay remain additive;
-  incompatible changes need a new Flareding API version.
-- MCP is a separate, typed Flareding-owned tool surface; its options should be
-  consistent with the overlay (`include_archived` wire vs. `includeArchived`
-  internal boolean). Auth/session infrastructure is separate from both REST
-  contracts. Details: `docs/api-architecture.md`.
-- Add compatibility conformance tests and overlay-specific behavior tests
-  whenever adding a new endpoint or filter. Preserve all existing URLs and DO
-  storage IDs; migrations are not part of an API overlay refactor.
+Flareding follows the contract-first profile of
+[ADR-025](https://github.com/sphr2k/architecture/blob/main/docs/adr/025-worker-applications.md)
+and its [specification](https://github.com/sphr2k/architecture/blob/main/docs/specs/worker-applications.md).
+
+- Every operation is defined once in `src/contract/` and implemented once in
+  `src/api/router.ts`. Define the contract before the handler.
+- `openapi` metadata gives an operation its REST route, `mcp.tool` makes it a
+  tool. `restRouter` and `mcpRouter` select explicitly what each transport serves.
+- REST is the interface of linkding clients, pinned to linkding v1.47.0. Do not
+  change its paths, statuses or fields. Operations that linkding does not have
+  get no linkding route.
+- Operations return the field names of linkding on all transports. Formats that
+  only linkding needs live in `src/api/linkding/v1/`.
+- Uploads, site icons, sign-in and the Pinboard import stay outside the contract.
+- Test a new operation on each transport that serves it. Preserve existing URLs
+  and Durable Object storage IDs. Details: `docs/api-architecture.md`.
 
 ## UI: Adobe React Spectrum 2 first
 
@@ -61,7 +59,7 @@ If Spectrum 2 genuinely lacks a needed capability, explain and document the exce
 
 - React 19 SPA, TypeScript 7, Vite+, Bun; Cloudflare Worker with SQLite Durable Object.
 - Drizzle is the database schema source of truth; derive CRUD validation from Drizzle using Zod.
-- oRPC v2 serves the linkding-compatible REST API.
+- oRPC v2 serves the contract as linkding-compatible REST and as MCP tools.
 - Use **`cf` CLI**, not Wrangler or Cloudflare MCP, for Cloudflare operations.
 - A push to `main` publishes the Worker as a signed OCI package to GHCR. `sphr2k/cloud` deploys it by digest from `stacks/flareding` to the existing `flareding` Worker. Bindings, secrets and the domain are declared there.
 - Never reimport private bookmarks or recreate the Durable Object as part of a UI change.

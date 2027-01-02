@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { OpenAPIHandler } from "@orpc/openapi/fetch";
+import { restRouter } from "../src/api/router.js";
 import { handleMcp } from "../src/mcp/server.js";
 import { authorizeMcp } from "../src/mcp/access.js";
 import type { Env } from "../src/env.js";
@@ -72,6 +74,7 @@ function env() {
       calls.push({ op: "listBookmarks", args });
       return { count: 1, results: [fixture] };
     },
+    getBundle: async (id: number) => (id === 7 ? bundleFixture : null),
     getBookmark: async (id: number) => (id === 42 ? fixture : null),
     saveBookmark: async (input: object) => {
       calls.push({ op: "saveBookmark", args: [input] });
@@ -80,10 +83,6 @@ function env() {
     patchBookmark: async (id: number, patch: object) => {
       calls.push({ op: "patchBookmark", args: [id, patch] });
       return id === 42 ? fixture : null;
-    },
-    setArchived: async (id: number, archived: boolean) => {
-      calls.push({ op: "setArchived", args: [id, archived] });
-      return fixture;
     },
     setArchivedBatch: async (ids: number[], archived: boolean) => {
       calls.push({ op: "setArchivedBatch", args: [ids, archived] });
@@ -225,7 +224,7 @@ describe("native MCP access boundary", () => {
 });
 
 describe("native MCP bookmark tools", () => {
-  it("registers twelve tools with correct destructive annotations", async () => {
+  it("publishes exactly the selected operations with correct destructive annotations", async () => {
     const { result: environment } = env();
     const { token, keys } = await signed();
     const response = await handleMcp(request("tools/list", {}, token), environment, context, keys);
@@ -236,7 +235,6 @@ describe("native MCP bookmark tools", () => {
       "get_bookmark",
       "create_bookmark",
       "update_bookmark",
-      "archive_bookmark",
       "archive_bookmarks",
       "delete_bookmark",
       "list_bundles",
@@ -262,7 +260,7 @@ describe("native MCP bookmark tools", () => {
     const { token, keys } = await signed();
     const search = await tool(
       "search_bookmarks",
-      { query: "example", limit: 5, tag: "docs" },
+      { query: "example", limit: 5, tags: ["docs"], bundle: 7, view: "unread" },
       token,
       keys,
       environment,
@@ -270,7 +268,17 @@ describe("native MCP bookmark tools", () => {
     expect(search.result.structuredContent?.count).toBe(1);
     expect(calls[0]).toEqual({
       op: "listBookmarks",
-      args: [{ limit: 5, offset: 0, archived: false, q: "example", tag: "docs" }],
+      args: [
+        {
+          limit: 5,
+          offset: 0,
+          archived: false,
+          unread: true,
+          q: "example",
+          tagsAll: ["docs"],
+          bundle: 7,
+        },
+      ],
     });
     const oversized = await tool("search_bookmarks", { limit: 10000 }, token, keys, environment);
     expect(oversized.result.isError).toBe(true);
@@ -282,8 +290,40 @@ describe("native MCP bookmark tools", () => {
       args: [{ limit: 20, offset: 0, includeArchived: false, sort: "name", order: "asc", q: "do" }],
     });
     expect(
-      (tags.result.structuredContent?.tags as Array<{ bookmark_count: number }>)[0]?.bookmark_count,
+      (tags.result.structuredContent?.results as Array<{ bookmark_count: number }>)[0]
+        ?.bookmark_count,
     ).toBe(4);
+  });
+
+  it("returns the same bookmark as REST and a readable error for a missing one", async () => {
+    const { result: environment } = env();
+    const { token, keys } = await signed();
+    const rest = (id: number) =>
+      new OpenAPIHandler(restRouter).handle(
+        new Request(`https://example.com/api/bookmarks/${id}/`),
+        {
+          prefix: "/api",
+          context: { env: environment, requestUrl: endpoint },
+        },
+      );
+    const found = await tool("get_bookmark", { id: 42 }, token, keys, environment);
+    expect(found.result.structuredContent).toEqual(await (await rest(42)).response?.json());
+    const missing = await tool("get_bookmark", { id: 1 }, token, keys, environment);
+    expect(missing.result.isError).toBe(true);
+    expect(missing.result.content[0]?.text).toContain("Not found.");
+    expect((await rest(1)).response?.status).toBe(404);
+  });
+
+  it("does not serve tool-only operations over REST", async () => {
+    const { result: environment, calls } = env();
+    for (const path of ["tags/merge", "tags/deleteMany", "bookmarks/archiveMany", "bundles/save"]) {
+      const { matched } = await new OpenAPIHandler(restRouter).handle(
+        new Request(`https://example.com/api/${path}`, { method: "POST", body: "{}" }),
+        { prefix: "/api", context: { env: environment, requestUrl: endpoint } },
+      );
+      expect(matched).toBe(false);
+    }
+    expect(calls).toEqual([]);
   });
 
   it("archives and restores bounded batches with per-ID results", async () => {
@@ -319,12 +359,12 @@ describe("native MCP bookmark tools", () => {
     const { token, keys } = await signed();
     const create = await tool(
       "create_bookmark",
-      { url: fixture.url, title: "Example" },
+      { url: fixture.url, title: "Example", description: "Given" },
       token,
       keys,
       environment,
     );
-    expect(create.result.structuredContent?.bookmark).toMatchObject({ id: 42 });
+    expect(create.result.structuredContent).toMatchObject({ id: 42 });
     const update = await tool(
       "update_bookmark",
       { id: 42, notes: "new" },
@@ -332,14 +372,12 @@ describe("native MCP bookmark tools", () => {
       keys,
       environment,
     );
-    expect(update.result.structuredContent?.bookmark).toMatchObject({ id: 42 });
-    await tool("archive_bookmark", { id: 42, archived: true }, token, keys, environment);
+    expect(update.result.structuredContent).toMatchObject({ id: 42 });
     const deleted = await tool("delete_bookmark", { id: 42 }, token, keys, environment);
-    expect(deleted.result.structuredContent?.deleted).toBe(true);
+    expect(deleted.result.isError).not.toBe(true);
     expect(calls.map((call) => call.op)).toEqual([
       "saveBookmark",
       "patchBookmark",
-      "setArchived",
       "deleteBookmark",
     ]);
     const bad = await tool(
@@ -350,7 +388,7 @@ describe("native MCP bookmark tools", () => {
       environment,
     );
     expect(bad.result.isError).toBe(true);
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(3);
   });
 });
 
@@ -359,8 +397,7 @@ describe("native MCP Linkding bundles", () => {
     const { result: environment, calls } = env();
     const { token, keys } = await signed();
     const list = await tool("list_bundles", {}, token, keys, environment);
-    expect(list.result.structuredContent?.count).toBe(1);
-    expect(list.result.structuredContent?.bundles).toEqual([bundleFixture]);
+    expect(list.result.structuredContent?.results).toEqual([bundleFixture]);
 
     const updated = await tool(
       "upsert_bundle",

@@ -1,6 +1,6 @@
 import type { Env } from "../../../env.js";
 import { readLimited } from "../../../worker/site-icons.js";
-import { bookmarkCreate, pageInput } from "./contract.js";
+import { bookmarkCreate, pageInput } from "../../../contract/schemas.js";
 import { paginationLinks } from "./pagination.js";
 
 const maxAssetBytes = 8 * 1024 * 1024;
