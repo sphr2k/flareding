@@ -31,15 +31,6 @@ const navigation = [
   { href: "/archive", label: "Archive", icon: <ArchiveBoxIcon width={18} /> },
 ];
 
-function Logo() {
-  return (
-    <svg viewBox="0 0 32 32" width={28} aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#4669fe" />
-      <path d="M10 8h13l-2.6 4H14v3h6l-2.5 4H14v6l-4-2z" fill="white" />
-    </svg>
-  );
-}
-
 function Frame() {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const user = useQuery({ queryKey: ["identity"], queryFn: accessSession.user, retry: false });
@@ -47,7 +38,6 @@ function Frame() {
     <LinkProvider component={Link}>
       <AppShell
         name="flareding"
-        logo={<Logo />}
         homeHref="/"
         current={path}
         navigation={navigation}
