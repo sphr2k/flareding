@@ -13,7 +13,7 @@ run = "bun install --frozen-lockfile"
 [tasks.check]
 depends = ["install"]
 run = [
-  "bun check",
+  "bun run typecheck",
   "bun run db:check",
   "bun run lint",
   "bun run format:check",

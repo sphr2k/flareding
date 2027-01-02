@@ -158,8 +158,8 @@ async function queryDns(
 /**
  * Fail closed on private/reserved IPs in *any* A/AAAA/CNAME response.
  * Recheck every redirect target. DNS rebinding is not fully preventable by
- * a preflight alone, so this route also requires the normal browser session
- * or API token at the Worker boundary.
+ * a preflight alone, so this route also requires the sign-in of the web UI
+ * or the API token at the Worker boundary.
  */
 export async function resolvesToPublicAddresses(
   host: string,
@@ -558,7 +558,7 @@ export async function handleSiteIcon(
   if (request.method !== "GET" && request.method !== "HEAD")
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   const url = new URL(request.url);
-  const match = /^\/api\/site-icons\/([^/]+)$/.exec(url.pathname);
+  const match = /^\/(?:api\/site-icons|icons)\/([^/]+)$/.exec(url.pathname);
   if (!match) return missingIcon();
   let host: string;
   try {

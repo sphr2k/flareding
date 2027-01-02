@@ -5,74 +5,62 @@
 Flareding follows the contract-first profile of
 [ADR-025](https://github.com/sphr2k/architecture/blob/main/docs/adr/025-worker-applications.md)
 and its [specification](https://github.com/sphr2k/architecture/blob/main/docs/specs/worker-applications.md).
+The decision for this repository is [ADR-001](docs/adr/001-contract-first-and-app-kit.md).
 
 - Every operation is defined once in `src/contract/` and implemented once in
   `src/api/router.ts`. Define the contract before the handler.
 - `openapi` metadata gives an operation its REST route, `mcp.tool` makes it a
-  tool. `restRouter` and `mcpRouter` select explicitly what each transport serves.
+  tool. `restRouter`, `rpcRouter` and `mcpRouter` select explicitly what each
+  transport serves. The type `RpcContract` is what the web UI can call.
 - REST is the interface of linkding clients, pinned to linkding v1.47.0. Do not
   change its paths, statuses or fields. Operations that linkding does not have
   get no linkding route.
 - Operations return the field names of linkding on all transports. Formats that
   only linkding needs live in `src/api/linkding/v1/`.
-- Uploads, site icons, sign-in and the Pinboard import stay outside the contract.
+- Uploads, site icons and the Pinboard import stay outside the contract.
 - Test a new operation on each transport that serves it. Preserve existing URLs
   and Durable Object storage IDs. Details: `docs/api-architecture.md`.
 
-## UI: Adobe React Spectrum 2 first
+## UI: App Kit
 
-Flareding uses **Adobe React Spectrum 2** (`@react-spectrum/s2`) as its **sole UI component and design system**.
+The UI is built with [`@sphr2k/app-kit`](https://github.com/sphr2k/app-kit), which brings
+the shell, the theme and Astryx as the only component library.
 
-**Mandatory implementation order:**
-
-1. Look up the relevant **official Adobe React Spectrum 2 documentation**, including recommended UX patterns, component anatomy, slots and responsive behavior.
-2. Compose the UI using the **documented Spectrum 2 components and supported props** (including layouts, variants, sizes, density and collection APIs).
-3. Use **Spectrum 2 design tokens and its `style()` macro** for component composition and layout adjustments.
-4. Use custom CSS **only for the outer application shell** when there is no appropriate Spectrum 2 layout primitive.
-
-**Do not**:
-
-- Reimplement cards, toolbars, dialogs, menus, list items, selection behavior, focus management or other controls with custom HTML/CSS when Spectrum 2 provides them.
-- Override internal Spectrum component selectors, DOM structure, CSS grid tracks, spacing or typography to work around a component used incorrectly.
-- Add Tailwind, shadcn/ui or a second component/design system.
-- Invent ad hoc spacing, colors or typography when Spectrum tokens exist.
-- Build a faux compound input by wrapping a Spectrum ComboBox and TagGroup
-  inside a bordered flex-wrap shell. Keep each native field visually intact,
-  and render selected tag filters in a separate Spectrum TagGroup below it.
-- Intercept native ComboBox ArrowDown, Enter, or Escape behavior from a parent
-  container. Leave option navigation and selection to Spectrum/React Aria.
-
-**Preferred examples:** `CardView`/`Card` for bookmarks, `ListView` with documented `Image`/`Text` slots, `SearchField`, `Tabs`, `SegmentedControl`, `ActionMenu`, `DialogTrigger`/`Dialog` and native Spectrum collection/selection patterns.
-
-Choose the appropriate **documented variant or layout** rather than patching internals. For example, cards of different content heights can use `CardView layout="waterfall"`. Responsive experiences should use the supported component capabilities and semantic layout, not handcrafted imitation components.
-
-If Spectrum 2 genuinely lacks a needed capability, explain and document the exception **before** implementing custom UI. Keep any exception minimal and aligned with Spectrum accessibility and tokens.
+- Look for a component in the App Kit first, then in Astryx. Follow the App Kit's
+  `DESIGN.md`. What several applications need belongs in the App Kit, not here.
+- Use the components' props and the tokens of the theme. `src/ui/app.css` holds
+  only the layout that has no component. Do not override the inside of components.
+- Do not add Tailwind, shadcn/ui or a second component library.
+- The UI calls the contract through `src/ui/api.ts` (oRPC and TanStack Query). It
+  has no REST calls and imports only types from `src/contract/`.
+- Search, tags, collection, sorting and page are in the URL. The chosen view is
+  in local storage.
+- The UI is in English.
 
 ## UI verification
 
 - Validate changes with TypeScript checks, Vite+ lint/format/tests and a real Chromium browser test.
 - Verify desktop and mobile layouts with **synthetic bookmarks only**; do not commit or expose private Pinboard data in tests, screenshots or logs.
 - Test keyboard navigation, accessible names, focus, dark mode and overflowing/long titles.
-- Do not treat typechecking alone as proof that the chosen Spectrum component anatomy is correct.
+- Do not treat typechecking alone as proof that the components are used correctly.
 
 ## Stack and infrastructure
 
-- React 19 SPA, TypeScript 7, Vite+, Bun; Cloudflare Worker with SQLite Durable Object.
+- React 19 SPA with TanStack Router and Query, TypeScript 7, Vite+, Bun; Cloudflare Worker with SQLite Durable Object.
 - Drizzle is the database schema source of truth; derive CRUD validation from Drizzle using Zod.
-- oRPC v2 serves the contract as linkding-compatible REST and as MCP tools.
+- oRPC v2 serves the contract as RPC, as linkding-compatible REST and as MCP tools.
 - Use **`cf` CLI**, not Wrangler or Cloudflare MCP, for Cloudflare operations.
 - A push to `main` publishes the Worker as a signed OCI package to GHCR. `sphr2k/cloud` deploys it by digest from `stacks/flareding` to the existing `flareding` Worker. Bindings, secrets and the domain are declared there.
 - Never reimport private bookmarks or recreate the Durable Object as part of a UI change.
-- Never commit API tokens, session secrets, private exports or screenshots showing personal bookmarks.
+- Never commit API tokens, secrets, private exports or screenshots showing personal bookmarks.
 
-## Approved Card color exception
+## Card color
 
-Bookmark cards may use a favicon-derived background-image gradient through
-`Card.UNSAFE_style`, because Spectrum 2 has no gradient API. Keep the accent at
-7% opacity, fading to transparent over the native Spectrum surface. Do not
-replace the native background color, hover/focus states, borders or shadows.
-Favicons retain their original colors; monogram fallbacks use low-saturation surfaces from the same domain palette.
+Bookmark cards may carry a gradient from the color of their favicon: 7% opacity,
+fading to transparent over the surface of the card. Background color, hover and
+focus states, borders and shadows stay those of the component. Favicons keep
+their colors.
 
-Favicon accent takes precedence over domain hash: chromatic icons provide the hue,
-monochrome icons remain neutral, and missing/failed icons use the domain hash.
-Extraction uses a 16x16 client canvas and a per-host memory cache only.
+The favicon decides the hue, monochrome icons stay neutral, and missing icons use
+the hash of the domain. Extraction uses a 16x16 canvas in the browser and a
+memory cache per host.

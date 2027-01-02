@@ -1,10 +1,9 @@
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
+import { createRpcHandler, isRpc, isSignedIn } from "@sphr2k/app-kit/server";
 import { handleBookmarkAssets } from "./api/linkding/v1/assets.js";
-import { restRouter } from "./api/router.js";
+import { restRouter, rpcRouter } from "./api/router.js";
 import { authenticateToken, authError } from "./api/auth.js";
-import { handleSession, hasBrowserSession, isSameOriginMutation } from "./api/session.js";
 import type { Env } from "./env.js";
-import { accessMode, accessReady, handleAccessSession, handleAccessToken } from "./api/access.js";
 import { handlePinboardAdmin, isImportAdminPath } from "./import/admin-api.js";
 import { handleSiteIcon } from "./worker/site-icons.js";
 import { handleMcp } from "./mcp/server.js";
@@ -17,21 +16,24 @@ const handler = new OpenAPIHandler(restRouter, {
   }),
 });
 
+const handleRpc = createRpcHandler<Env>(rpcRouter);
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const siteIcon = () =>
+      handleSiteIcon(request, { waitUntil: (promise) => ctx.waitUntil(promise) });
+    if (isRpc(url)) return handleRpc(request, env, ctx);
     if (path === "/mcp") return handleMcp(request, env, ctx);
-    // Must remain outside Access-bypassed /api/*.
-    if (path === "/auth/access/session") return handleAccessSession(request, env);
-    if (path === "/auth/access/token") return handleAccessToken(request, env);
+    // For the web UI. Access lets every request to /api/* through.
+    if (path.startsWith("/icons/")) {
+      return (await isSignedIn(request, env, ctx))
+        ? siteIcon()
+        : new Response("Not signed in", { status: 401 });
+    }
     if (path.startsWith("/api/")) {
       if (isImportAdminPath(path)) return handlePinboardAdmin(request, env);
-      if (path === "/api/session/") {
-        return handleSession(request, env.API_TOKEN, {
-          accessMode: accessMode(env),
-          sessionSecret: accessReady(env) ? env.SESSION_SECRET : undefined,
-        });
-      }
       const publicSharing =
         path === "/api/bookmarks/shared/" &&
         request.method === "GET" &&
@@ -39,29 +41,11 @@ export default {
         Boolean(env.LINKDING_SHARE_USERNAME) &&
         !request.headers.has("Authorization");
       if (path !== "/api/health" && !publicSharing) {
-        // External integrations use the original linkding token header.
-        // The web UI instead receives a short-lived, HttpOnly signed session.
-        if (request.headers.has("Authorization")) {
-          const auth = await authenticateToken(request, env.API_TOKEN, { allowBearer: true });
-          if (auth !== "ok") return authError(auth);
-        } else if (
-          await hasBrowserSession(
-            request,
-            accessMode(env) ? (accessReady(env) ? env.SESSION_SECRET : undefined) : env.API_TOKEN,
-          )
-        ) {
-          // SameSite=Strict + explicit Origin validation for cookie-auth mutations.
-          if (!isSameOriginMutation(request))
-            return Response.json({ detail: "Forbidden." }, { status: 403 });
-        } else {
-          const auth = await authenticateToken(request, env.API_TOKEN);
-          return authError(auth === "unavailable" ? "unavailable" : "invalid");
-        }
+        const auth = await authenticateToken(request, env.API_TOKEN, { allowBearer: true });
+        if (auth !== "ok") return authError(auth);
       }
-      if (path.startsWith("/api/site-icons/")) {
-        // Session/token authorization above applies before any DNS or fetch.
-        return handleSiteIcon(request, { waitUntil: (promise) => ctx.waitUntil(promise) });
-      }
+      // After the token check, because an unknown host causes DNS queries and fetches.
+      if (path.startsWith("/api/site-icons/")) return siteIcon();
       const assetResponse = await handleBookmarkAssets(request, env);
       if (assetResponse) return assetResponse;
       const { matched, response } = await handler.handle(request, {

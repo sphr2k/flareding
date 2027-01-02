@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "es2024",
-    "lib": ["es2024", "DOM", "DOM.Iterable"],
+    "lib": ["es2024"],
     "module": "preserve",
     "moduleResolution": "bundler",
     "types": ["@cloudflare/workers-types", "vite/client", "bun-types"],
@@ -20,5 +20,7 @@
     "cloudflare.config.ts",
     "vite.config.ts",
     ".cloudflare/types"
-  ]
+  ],
+  // The web UI has a configuration of its own, as the types of browsers and Workers contradict each other.
+  "exclude": ["src/ui"]
 }

@@ -137,47 +137,21 @@ try {
     "metadata domain favicon target rejected",
   );
 
-  const unconfiguredAccess = await fetch(origin + "/auth/access/session", {
-    method: "POST",
-    headers: { Origin: origin },
-  });
-  assert.equal(
-    unconfiguredAccess.status,
-    503,
-    "Access login must remain disabled without configured identity",
-  );
-
-  const login = await fetch(origin + "/api/session/", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Origin: origin },
-    body: JSON.stringify({ token }),
-  });
-  assert.equal(login.status, 200, "session login");
-  const setCookie = login.headers.get("Set-Cookie") ?? "";
-  assert.match(setCookie, /HttpOnly/);
-  assert.match(setCookie, /SameSite=Strict/);
-  assert.match(setCookie, /Secure/);
-  assert.ok(!setCookie.includes(token));
-  const cookie = setCookie.split(";")[0];
-  const session = await fetch(origin + "/api/session/", {
-    headers: { Cookie: cookie },
-  });
-  assert.equal(session.status, 200);
-  assert.equal((await session.json()).authenticated, true);
-  const cookieList = await fetch(origin + "/api/bookmarks/", {
-    headers: { Cookie: cookie },
-  });
-  assert.equal(cookieList.status, 200, "browser session can read bookmarks");
-  const csrf = await fetch(origin + "/api/bookmarks/1/", {
-    method: "PATCH",
-    headers: {
-      Cookie: cookie,
-      "Content-Type": "application/json",
-      Origin: "https://untrusted.example",
-    },
-    body: JSON.stringify({ notes: "should-not-write" }),
-  });
-  assert.equal(csrf.status, 403, "cookie-auth mutations must reject cross-origin");
+  // The web UI signs in through Access alone. Neither a forged token nor the API token opens its routes.
+  for (const headers of [
+    {},
+    { Authorization: `Token ${token}` },
+    { "Cf-Access-Jwt-Assertion": "forged" },
+  ]) {
+    const rpc = await fetch(origin + "/rpc/apiToken", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin, ...headers },
+      body: "{}",
+    });
+    assert.equal(rpc.status, 401, "RPC needs a sign-in");
+    const icon = await fetch(origin + "/icons/localhost", { headers });
+    assert.equal(icon.status, 401, "icons of the web UI need a sign-in");
+  }
 
   const unauthorized = await fetch(origin + "/api/bookmarks/", {
     headers: { Authorization: "Token incorrect" },
@@ -467,22 +441,6 @@ try {
     bundleResults.body.results.map((bookmark) => bookmark.id),
     [activeForTags.body.id],
   );
-  const bundleSearch = await request("POST", "/api/bookmarks/search/", {
-    bundle: bundle.body.id,
-    query: "Synthetic",
-    tags: [spacedTagName],
-    view: "all",
-  });
-  expectStatus(bundleSearch, 200, "bundle with Flareding search");
-  assert.deepEqual(
-    bundleSearch.body.results.map((bookmark) => bookmark.id),
-    [activeForTags.body.id],
-  );
-  expectStatus(
-    await request("POST", "/api/bookmarks/search/", { bundle: 999999999 }),
-    404,
-    "unknown bundle",
-  );
   expectStatus(
     await request("PATCH", bundlePath, { name: "Renamed bundle" }),
     200,
@@ -584,46 +542,8 @@ try {
     (await request("GET", `/api/tags/?q=${archiveOnlyName}&include_unused=true`)).body.count,
     0,
   );
-  const bookmarkSearchPath = "/api/bookmarks/search/";
-  const matchedAnd = await request("POST", bookmarkSearchPath, {
-    query: "Synthetic",
-    tags: [sharedTagName, activeTagName],
-    view: "all",
-  });
-  expectStatus(matchedAnd, 200, "additive AND filter");
-  assert.equal(matchedAnd.body.count, 1);
-  assert.equal(matchedAnd.body.results[0].id, activeForTags.body.id);
-  const matchSpace = await request("POST", bookmarkSearchPath, {
-    query: "Synthetic",
-    tags: [spacedTagName, activeTagName],
-    view: "all",
-  });
-  expectStatus(matchSpace, 200, "additive tags with spaces");
-  assert.equal(matchSpace.body.count, 1);
-  const notMatched = await request("POST", bookmarkSearchPath, {
-    query: "Synthetic",
-    tags: [activeTagName, archiveOnlyName],
-    view: "all",
-  });
-  expectStatus(notMatched, 200, "AND tags must not act as OR");
-  assert.equal(notMatched.body.count, 0);
-  const archivedMatched = await request("POST", bookmarkSearchPath, {
-    query: "Synthetic",
-    tags: [sharedTagName, archiveOnlyName],
-    view: "archived",
-  });
-  expectStatus(archivedMatched, 200, "overlay archived multi-tag search");
-  assert.equal(archivedMatched.body.count, 1);
-  const invalidSearch = await request("POST", bookmarkSearchPath, {
-    query: "Synthetic",
-    tags: Array(14).fill("invalid"),
-  });
-  assert.ok([400, 422].includes(invalidSearch.status), "tag filter limit validated");
-  expectStatus(
-    await request("POST", bookmarkSearchPath, { query: "Synthetic" }, false),
-    401,
-    "versioned search cannot be read anonymously",
-  );
+  const search = await request("POST", "/api/bookmarks/search/", { query: "Synthetic" });
+  assert.ok([404, 405].includes(search.status), "the search of the web UI has no REST route");
 
   const invalidVisibility = await request("GET", "/api/tags/?include_archived=all");
   assert.ok([400, 422].includes(invalidVisibility.status));
@@ -637,6 +557,9 @@ try {
     204,
     "cleanup synthetic archived tag bookmark",
   );
+  // The browser test counts the bookmarks of the same database.
+  for (const { body } of [fuzzySeed, synthetic])
+    expectStatus(await request("DELETE", `/api/bookmarks/${body.id}/`), 204, "cleanup bookmark");
 
   const filteredTags = await request("GET", "/api/tags/?q=SQLITE&limit=1");
   expectStatus(filteredTags, 200, "filtered tags");
@@ -679,13 +602,8 @@ try {
     );
   }
 
-  const logout = await fetch(origin + "/api/session/", {
-    method: "DELETE",
-    headers: { Cookie: cookie, Origin: origin },
-  });
-  assert.equal(logout.status, 204);
   console.log(
-    "Real workerd/SQLite DO: token + HttpOnly session, dual-secret atomic import/replay and preserved timestamps, CRUD/tags/search/archive/delete passed.",
+    "Real workerd/SQLite DO: token, closed web UI routes, dual-secret atomic import/replay and preserved timestamps, CRUD/tags/search/archive/delete passed.",
   );
 } catch (error) {
   // Dev logs may contain request metadata; do not emit tokens.

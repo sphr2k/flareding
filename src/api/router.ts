@@ -1,12 +1,13 @@
-import { implement } from "@orpc/server";
-import { contract } from "../contract/index.js";
+import { implement, type RouterFromClient } from "@orpc/server";
+import { contract, type RpcContract } from "../contract/index.js";
 import type { BookmarkDTO } from "../contract/schemas.js";
 import type { Env } from "../env.js";
 import { loadWebsiteMetadata } from "../worker/site-icons.js";
 import { withAbsoluteFavicon } from "./linkding/v1/favicon-url.js";
 import { paginationLinks } from "./linkding/v1/pagination.js";
 
-export type ApiContext = { env: Env; requestUrl: string };
+/** REST and MCP give out absolute addresses, so they pass `requestUrl`. The web UI does not need them. */
+export type ApiContext = { env: Env; requestUrl?: string };
 
 const os = implement(contract).$context<ApiContext>();
 const account = ({ env }: ApiContext) => env.BOOKMARKS.getByName("default");
@@ -22,7 +23,10 @@ const withLinks = <T extends { count: number }>(
   { requestUrl }: ApiContext,
   page: T,
   { limit, offset }: { limit: number; offset: number },
-) => ({ ...page, ...paginationLinks(requestUrl, page.count, limit, offset) });
+) => {
+  if (!requestUrl) throw new Error("Links to other pages need the address of the request");
+  return { ...page, ...paginationLinks(requestUrl, page.count, limit, offset) };
+};
 
 const health = os.health.handler(async ({ context }) => {
   if (!(await account(context).health())) throw new Error("Storage is not ready");
@@ -47,6 +51,11 @@ const profile = os.profile.handler(({ context: { env } }) => ({
   // Do not advertise a linkding release whose full API we do not implement.
   version: "0.0.0",
 }));
+
+const apiToken = os.apiToken.handler(({ context: { env }, errors }) => {
+  if (!env.API_TOKEN) throw errors.NOT_FOUND();
+  return { token: env.API_TOKEN };
+});
 
 const bookmarks = {
   list: os.bookmarks.list.handler(async ({ context, input }) => {
@@ -109,6 +118,7 @@ const bookmarks = {
       q: input.query,
       tagsAll: [...new Set(input.tags)],
       archived: input.view === "archived",
+      sort: input.sort,
       unread: input.view === "unread" ? true : undefined,
     });
     return withFavicons(context, page);
@@ -121,8 +131,9 @@ const bookmarks = {
   }),
 
   create: os.bookmarks.create.handler(async ({ context, input }) => {
-    const query = new URL(context.requestUrl).searchParams;
-    if (!query.has("disable_scraping") && (!input.title || !input.description)) {
+    const keepEmpty =
+      context.requestUrl && new URL(context.requestUrl).searchParams.has("disable_scraping");
+    if (!keepEmpty && (!input.title || !input.description)) {
       const metadata = await loadWebsiteMetadata(input.url);
       input = {
         ...input,
@@ -233,6 +244,18 @@ const tags = {
     }),
   ),
 
+  suggest: os.tags.suggest.handler(async ({ context, input }) => {
+    const page = await account(context).listTags({
+      q: input.query,
+      fuzzy: true,
+      includeArchived: false,
+      includeUnused: false,
+      limit: 20,
+      offset: 0,
+    });
+    return page.results.map(({ name }) => name);
+  }),
+
   get: os.tags.get.handler(async ({ context, input, errors }) => {
     const tag = await account(context).getTag(input.id);
     if (!tag) throw errors.NOT_FOUND();
@@ -266,7 +289,6 @@ export const restRouter = {
     archived: bookmarks.archived,
     shared: bookmarks.shared,
     check: bookmarks.check,
-    search: bookmarks.search,
     get: bookmarks.get,
     create: bookmarks.create,
     update: bookmarks.update,
@@ -284,6 +306,21 @@ export const restRouter = {
     delete: bundles.delete,
   },
   tags: { list: tags.list, get: tags.get, create: tags.create, delete: tags.delete },
+};
+
+/** RPC at /rpc, for the web UI behind Cloudflare Access. */
+export const rpcRouter: RouterFromClient<RpcContract, ApiContext> = {
+  apiToken,
+  bookmarks: {
+    search: bookmarks.search,
+    create: bookmarks.create,
+    update: bookmarks.update,
+    archive: bookmarks.archive,
+    unarchive: bookmarks.unarchive,
+    delete: bookmarks.delete,
+  },
+  bundles: { all: bundles.all },
+  tags: { suggest: tags.suggest },
 };
 
 /** Tools at /mcp. */

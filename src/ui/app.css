@@ -1,0 +1,49 @@
+.page {
+  padding-block: 12px 64px;
+}
+
+/* Cards of one row have the same height. */
+.bookmark-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+.bookmark-title,
+.bookmark-title > .bookmark-text {
+  min-width: 0;
+}
+/* The button is higher than a line of the title. It must not add to the space below. */
+.bookmark-title > a {
+  flex: none;
+  margin-block: -2px;
+}
+.list-tags {
+  width: clamp(140px, 28vw, 360px);
+}
+.bookmark-site {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bookmark-text {
+  overflow-wrap: anywhere;
+}
+/* The top stays in place when the form makes the dialog higher. */
+.bookmark-dialog {
+  margin-block: 8dvh auto;
+}
+.bookmark-notes {
+  white-space: pre-wrap;
+}
+.tag-filter {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* A long list scrolls on its own, so the details of a chosen bookmark stay in view. App Kit does this on a phone. */
+@media (min-width: 741px) {
+  .bookmark-master {
+    max-height: max(320px, calc(100dvh - 300px));
+    overflow: auto;
+  }
+}

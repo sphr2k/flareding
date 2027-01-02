@@ -1,7 +1,8 @@
 # API architecture: one contract, several transports
 
 Flareding follows the contract-first profile of
-[ADR-025](https://github.com/sphr2k/architecture/blob/main/docs/adr/025-worker-applications.md).
+[ADR-025](https://github.com/sphr2k/architecture/blob/main/docs/adr/025-worker-applications.md), as decided in
+[ADR-001](adr/001-contract-first-and-app-kit.md).
 
 | Part                                                                  | File                      |
 | --------------------------------------------------------------------- | ------------------------- |
@@ -13,7 +14,8 @@ Flareding follows the contract-first profile of
 
 | Transport       | Selection    | Sign-in                                    |
 | --------------- | ------------ | ------------------------------------------ |
-| REST at `/api/` | `restRouter` | API token or browser session               |
+| REST at `/api/` | `restRouter` | API token                                  |
+| RPC at `/rpc`   | `rpcRouter`  | Signed Access token of the UI application  |
 | MCP at `/mcp`   | `mcpRouter`  | Signed Access token of the MCP application |
 
 Handlers call the Durable Object, which owns the data and its rules. An
@@ -31,17 +33,13 @@ operation that is missing from a selection is unreachable there.
 3. MCP tools return the same objects as REST. Lists are `{count, results}`
    without page links. A missing entry is a tool error with the code `NOT_FOUND`.
 
-## Unified search and URL state
+## Search
 
-The operation `bookmarks.search`, served as `POST /api/bookmarks/search/` and as
-the tool `search_bookmarks`, accepts `{query, tags: string[], bundle, view, limit, offset}`
+The operation `bookmarks.search`, used by the web UI and served as the tool
+`search_bookmarks`, accepts `{query, tags: string[], bundle, view, sort, limit, offset}`
 and returns `{count, results}` with linkding bookmark objects.
 It evaluates every tag in `tags` as an indexed SQL EXISTS predicate, combined
-with AND. Free text searches title, URL, description and notes as before.
+with AND. Free text searches title, URL, description and notes.
 The linkding list `/api/bookmarks/` keeps its own query syntax.
 
-The browser search editor supports `tag:foo` and `tag:"foo bar"` tokens;
-native Spectrum suggestions can select names with spaces. Filters appear as
-removable chips. Search state is bookmarkable as `?q=...&tag=...&tag=...`
-with optional `view` and `offset` parameters, and supports popstate.
-Never encode session tokens or private bookmark data in these URLs.
+The web UI keeps its search in the URL: `q`, `tags`, `collection`, `sort` and `page`.
