@@ -151,6 +151,7 @@ export const bookmarkSearch = z
     tags: z.array(z.string().trim().min(1).max(120)).max(12).default([]),
     bundle: z.number().int().positive().optional(),
     view: z.enum(["all", "unread", "archived"]).default("all"),
+    sort: z.enum(bookmarkSorts).default("added_desc"),
     limit: z.number().int().min(1).max(100).default(20),
     offset: z.number().int().min(0).default(0),
   })

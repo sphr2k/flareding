@@ -11,7 +11,5 @@ export interface Env {
   MCP_ACCESS_ISSUER?: string;
   IMPORT_SECRET?: string;
   ACCESS_AUD?: string;
-  ACCESS_TEAM_DOMAIN?: string;
-  ACCESS_ALLOWED_EMAIL?: string;
-  SESSION_SECRET?: string;
+  ACCESS_ISSUER?: string;
 }

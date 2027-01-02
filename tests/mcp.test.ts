@@ -273,6 +273,7 @@ describe("native MCP bookmark tools", () => {
           limit: 5,
           offset: 0,
           archived: false,
+          sort: "added_desc",
           unread: true,
           q: "example",
           tagsAll: ["docs"],

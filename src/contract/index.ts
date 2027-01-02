@@ -22,7 +22,7 @@ import {
 
 /**
  * Every operation of Flareding, once. `openapi` gives an operation its linkding route, `mcp.tool` makes it a tool.
- * src/api/router.ts selects what each transport serves.
+ * src/api/router.ts selects what each transport serves. The web UI imports only the types.
  */
 const count = z.number().int().nonnegative();
 const byId = z.object({ id });
@@ -70,7 +70,6 @@ const bookmarks = {
 
   search: oc
     .errors(missing)
-    .meta(openapi({ method: "POST", path: "/bookmarks/search/" }))
     .meta(
       mcp.tool({
         name: "search_bookmarks",
@@ -267,6 +266,9 @@ const tags = {
     )
     .output(z.object({ count, results: z.array(tagDto.extend({ bookmark_count: count })) })),
 
+  /** For an input that completes tags. Tolerates typing errors. */
+  suggest: oc.input(z.object({ query: z.string().trim().max(120) })).output(z.array(z.string())),
+
   get: oc
     .errors(missing)
     .meta(openapi({ method: "GET", path: "/tags/{id}/" }))
@@ -353,7 +355,22 @@ export const contract = {
   profile: oc
     .meta(openapi({ method: "GET", path: "/user/profile/" }))
     .output(z.record(z.string(), z.unknown())),
+  /** The token of linkding clients, for the settings of the web UI. */
+  apiToken: oc
+    .errors({ NOT_FOUND: { message: "This instance has no API token." } })
+    .output(z.object({ token: z.string() })),
   bookmarks,
   bundles,
   tags,
+};
+
+/** What the web UI can call at /rpc. */
+export type RpcContract = {
+  apiToken: typeof contract.apiToken;
+  bookmarks: Pick<
+    typeof bookmarks,
+    "search" | "create" | "update" | "archive" | "unarchive" | "delete"
+  >;
+  bundles: Pick<typeof bundles, "all">;
+  tags: Pick<typeof tags, "suggest">;
 };

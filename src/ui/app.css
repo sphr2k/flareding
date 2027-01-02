@@ -1,0 +1,36 @@
+.page {
+  padding-block: 12px 64px;
+}
+
+/* Cards of one row have the same height, with the tags at the bottom. */
+.bookmark-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+.bookmark-card > .tags {
+  margin-top: auto;
+}
+.bookmark-site {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bookmark-text {
+  overflow-wrap: anywhere;
+}
+.bookmark-notes {
+  white-space: pre-wrap;
+}
+.tag-filter {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* A long list scrolls on its own, so the details of a chosen bookmark stay in view. App Kit does this on a phone. */
+@media (min-width: 741px) {
+  .bookmark-master {
+    max-height: max(320px, calc(100dvh - 300px));
+    overflow: auto;
+  }
+}

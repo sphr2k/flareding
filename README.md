@@ -2,8 +2,8 @@
 
 Cloudflare-native, linkding-compatible personal bookmark service.
 
-Flareding includes the bookmark, tag, bundle, profile and asset APIs, with an
-Adobe React Spectrum 2 web UI. The remaining differences are documented in the
+Flareding includes the bookmark, tag, bundle, profile and asset APIs, with a
+web UI. The remaining differences are documented in the
 [compatibility contract](docs/linkding-api-compatibility.md).
 
 ## Architecture
@@ -12,9 +12,10 @@ Adobe React Spectrum 2 web UI. The remaining differences are documented in the
 - Persistence: Drizzle 1.x durable-sqlite and versioned Drizzle Kit migrations.
 - Validation: Zod 4 CRUD validators generated from Drizzle. Separate linkding field mappings only.
 - API: one oRPC v2 contract in `src/contract/`, served as linkding-compatible
-  REST below `/api/` and as MCP tools. See
+  REST below `/api/`, as RPC for the web UI and as MCP tools. See
   [API architecture](docs/api-architecture.md).
-- UI: React 19 + Adobe React Spectrum 2. No Tailwind, shadcn or duplicate UI kit.
+- UI: React 19 with [`@sphr2k/app-kit`](https://github.com/sphr2k/app-kit) (Astryx),
+  TanStack Router and TanStack Query.
 - Tooling: Bun 1.4.3, TypeScript 7 via bun check, Vite+ tests/lint/format, cf CLI.
 
 ## Development
@@ -39,15 +40,12 @@ so the Worker receives SQL text, not asset URLs.
 
 ## Authentication
 
-All bookmark/tag APIs require Authorization: Token <your-token> or an authenticated
-same-origin session. The Worker requires a Cloudflare API_TOKEN secret.
-Unconfigured authentication fails closed with HTTP 503.
+Everything below `/api/` needs `Authorization: Token <your-token>`. The Worker
+requires a Cloudflare API_TOKEN secret. Unconfigured authentication fails closed
+with HTTP 503.
 
-React Spectrum login accepts a token once and exchanges it for a signed,
-12-hour HttpOnly, Secure, SameSite=Strict cookie. No token is saved in browser
-storage. Cookie-authenticated mutation requests require same-origin Origin.
-Rotating API_TOKEN revokes sessions. REST token authentication remains available
-for original linkding clients independently of the UI.
+The web UI has no login of its own. It uses `/rpc` and `/icons/`, and the Worker
+accepts only requests there that Cloudflare Access has signed. `cf dev` needs no sign-in.
 
 For local development, provide a Git-ignored .dev.vars containing the secret:
 
@@ -73,9 +71,20 @@ marked shared are returned in either case.
 
 ## UI
 
-Only Adobe React Spectrum 2. The official page.css sets full-page dark mode;
-layout and typography use Spectrum tokens. The React SPA provides token login,
-search, create bookmarks, tag display, archive/unarchive and logout.
+- Bookmarks, Inbox (unread) and Archive, each as cards, as a list or with details
+  beside the list. The browser remembers the view.
+- Search, tags, collection, sorting and page are in the URL. Several tags are
+  combined with AND. Tag suggestions tolerate typing errors.
+- `/` focuses the search, `n` adds a bookmark.
+- The color of a favicon tints its card. See `AGENTS.md`.
+- The settings show the API token for linkding clients.
+
+Chromium test with synthetic bookmarks in a local SQLite DO:
+
+```sh
+bunx playwright install chromium
+bun run test:browser
+```
 
 ## Tracking
 
@@ -137,33 +146,6 @@ for both bookmarks and tags. LinkThing
 currently reads only its first tag page, so this does not guarantee access to more
 than 1000 tags within that client. Client compatibility is tracked in #10.
 
-## Spectrum 2 UI concept
-
-The English UI follows Adobe's Spectrum 2 app and CardView examples:
-
-- A viewport-filling app bar and collection rail surround a scrolling content
-  surface. Mobile uses collection tabs and keeps Add in the app bar.
-- Native waterfall cards preserve variable heights, with titles and descriptions
-  limited to three lines. Card/List switching uses Spectrum icons and tooltips.
-- Favicons provide a subtle client-only card accent; monochrome icons stay neutral
-  and missing icons use a deterministic domain palette. See the bounded styling
-  exception in `AGENTS.md`.
-- Add and Edit share a native dialog with removable tags, paginated tag suggestions,
-  multiline Description/Notes and confirmation before discarding changes.
-- `/api/tags/?q=...` filters names by a case-insensitive literal substring, with
-  the same filter applied to counts and pagination.
-- Native keyboard, focus and collection semantics remain in place. Bookmark
-  collections use 60-item server-side pagination.
-
-Optional real Chromium smoke:
-
-```sh
-bunx playwright install chromium
-bun run test:browser
-```
-
-It seeds only synthetic bookmarks into a local SQLite DO and cleans up.
-
 ## Pinboard import (not in production)
 
 A private Pinboard JSON export is available at
@@ -175,8 +157,8 @@ The import endpoint requires **two independent secrets**:
 - `API_TOKEN`: existing linkding API credential
 - `IMPORT_SECRET`: separate high-entropy admin import credential
 
-Both must be configured through Cloudflare Secret bindings. A valid web-session
-cookie or API token by itself cannot call the admin import endpoint. Production
+Both must be configured through Cloudflare Secret bindings. A valid API token
+by itself cannot call the admin import endpoint. Production
 has no import secret by default, making the endpoint inaccessible there.
 
 The admin import protocol is restartable: 50 documents per transaction;
@@ -208,7 +190,7 @@ quarantined rather than being rendered as browser-executable links.
 
 The privileged import secret should be disabled/removed after final validation.
 
-## Cost-conscious queries and UI navigation
+## Cost-conscious queries
 
 The bookmark list now executes at most **three SQL statements per page**:
 a count, one bounded bookmark page and one bulk tag-join for all visible bookmark
@@ -216,7 +198,6 @@ IDs (not an N+1 query per card). A 60-item page previously executed 62 statement
 including one query per bookmark. The actual Cloudflare billable rows-read
 depends on the returned rows and index access paths, not only query count.
 
-- Filter collections with native Adobe Spectrum 2 Tabs: All / Unread / Archived.
 - Filter by exact tag name using indexed relational lookup.
 - 350ms debounced free-text and tag searches; cached pages for 15 seconds.
 - No full-data read or reimport is needed; all changes are read-only until
@@ -236,46 +217,29 @@ The narrower `/api/*` Access app has a Bypass policy so linkding-compatible
 all API requests. The preexisting `/mcp` Access Service Token is scoped to
 `flareding.janwer.workers.dev`.
 
-UI Settings reveals the API token only through `POST /auth/access/token`,
-which checks a fresh signed Access JWT (issuer, audience, owner email) and Origin.
-No token is stored in local storage or a cookie. The token is held only in
-the open Settings dialog, served with no-store and removed on close.
+The Worker checks the signed token that Access adds to each request. It requires
+these variables, which are not secret:
 
-The application uses a verified Cloudflare Access-to-HttpOnly-session
-exchange at `POST /auth/access/session`. It requires these **separate**
-Cloudflare Worker secrets (not committed):
+- `ACCESS_ISSUER`: the HTTPS origin of the team, ending in `.cloudflareaccess.com`
+- `ACCESS_AUD`: the audience tag of the UI application
 
-- `ACCESS_TEAM_DOMAIN`: expected HTTPS issuer ending in `.cloudflareaccess.com`
-- `ACCESS_AUD`: exactly the UI application's audience tag
-- `ACCESS_ALLOWED_EMAIL`: explicitly authorized identity
-- `SESSION_SECRET`: independent high-entropy HMAC cookie key, **not** API_TOKEN
+Without them, `/rpc` and `/icons/` answer 401. The policy of the Access application
+alone decides who gets in, so it must allow only the owner: whoever is signed in
+can read the API token in the settings.
 
-The app validates Access RS256 JWT signing keys, expected issuer/audience,
-email allowlist and browser Origin. A partial configuration fails closed.
-When configured, the SPA requests a session after Cloudflare login;
-the API token is not sent to the browser except on explicit Settings reveal, and the token-based web-login form
-is disabled.
-
-Important: **Do not enable Worker-level Access** on Flareding: it would intercept
-linkding clients before they can send their ordinary Authorization: Token
-header. Configure a **hostname-scoped Access UI application** and a
-more-specific `/api/*` Access Bypass rule. Bypass only disables the Cloudflare
-login prompt; the Worker still enforces its existing token/session auth.
-The `/auth/*` path must remain protected by Access.
+**Do not enable Worker-level Access** on Flareding: it would intercept linkding
+clients before they can send their token. The Access application covers the
+hostname, and a more specific application for `/api/*` has the Bypass policy.
+`/rpc` and `/icons/` must stay protected.
 
 The Cloudflare account already has existing Google Apps and one-time PIN
 identity providers. Access policies are managed separately through the
-`cf zero-trust` CLI. Roll out the bypass first and verify token clients,
-then enable UI Access/identity validation. Do not broadly allow everyone to
-authenticate into a bookmark application.
+`cf zero-trust` CLI.
 
 ### Environment-specific Cloudflare bindings
 
-Production needs API_TOKEN and the four Access secrets above. The `import` mode in
+Production needs API_TOKEN and the two Access variables above. The `import` mode in
 `cloudflare.config.ts` adds the import credential and is only for the local integration test.
-
-After Access secrets are deployed, a plain Worker code redeploy must not
-be assumed to revoke them. Use cf workers secrets delete for rollback.
 
 ## Build and deployment
 
@@ -288,34 +252,13 @@ Conventional Commits. The private
 OpenTofu. Bindings, secrets and the custom domain are declared there, not in
 the package. Roll back by reverting the pin.
 
-## Bookmark UI
-
-The authenticated UI uses Adobe React Spectrum 2. AppHeader contains the brand,
-a native ComboBox for unified search and a compact Account ActionMenu for
-Settings and Logout. Selected tag filters are rendered in a separate, removable
-Spectrum TagGroup below the search field; they are not embedded into a faux
-compound input. The search accepts `tag:` syntax and forwards multiple tags
-with AND semantics to `bookmarks.search`. Query, selected tags, collection and page are URL-shareable.
-
-- A single native Spectrum CardView is used at every viewport size. The former
-  ListView and cards/list switch were deliberately removed.
-- CollectionToolbar shows the heading and count on desktop, native collection
-  Tabs on mobile. Sidebar navigation uses native Spectrum icons and tooltips.
-- Each card offers Edit, Archive/Unarchive and Delete from its quiet action menu.
-  Permanent Delete requires a destructive Spectrum confirmation dialog.
-- Tags display a native Spectrum hover/focus preview; no manually positioned
-  interactive popup or custom pointer tracking is used.
-- `/` outside text fields focuses search; `n` opens the Add Bookmark dialog.
-- Chromium smoke uses only synthetic bookmarks, verifies keyboard selection,
-  deletion, search/deep links, dark-mode layout and mobile widths 360/768/1280/1920.
-
 ## Site icons (#21)
 
 The Worker provides an authenticated same-origin favicon endpoint at
 `GET /api/site-icons/{normalized-host}`. Bookmark REST payloads expose
-an absolute `favicon_url` compatible with linkding. The browser sends
-its existing HttpOnly session automatically; a regular linkding API client
-may use the `Authorization: Token` header. Anonymous image crawling is
+an absolute `favicon_url` compatible with linkding, which needs the
+`Authorization: Token` header. The web UI loads the same icons from
+`GET /icons/{normalized-host}`, behind Cloudflare Access. Anonymous image crawling is
 rejected before DNS or external HTTP requests.
 
 The resolver runs only for requested/visible icons, not at import, migration,
@@ -357,7 +300,7 @@ fetches if the edge cache is not available.
 
 `GET/POST /mcp` is routed to the Cloudflare Worker before static assets. The
 stateless MCP v2 server uses Cloudflare Agents `createMcpHandler`. `@orpc/mcp`
-publishes the tools from the contract, with the same handlers as the REST API.
+publishes the tools from the contract, with the same handlers as the other transports.
 
 Tools: `search_bookmarks`, `get_bookmark`, `create_bookmark` (URL upsert),
 `update_bookmark`, `archive_bookmarks`, `delete_bookmark`, `list_bundles`,
@@ -365,8 +308,7 @@ Tools: `search_bookmarks`, `get_bookmark`, `create_bookmark` (URL upsert),
 uses bounded pagination (1–100 results); tag listing permits 1–500 rows. Tag merge/deletion are marked
 destructive. Text matching is substring-based, not yet full-text search.
 
-Cloudflare Access protects only the deployed MCP path, not `/api/*` or the
-SPA. The Access application **Flareding MCP Service Auth** has
+The Access application **Flareding MCP Service Auth** has
 a path-scoped `flareding.janwer.workers.dev/mcp` destination and
 permits only the dedicated Gateway service token. The Worker independently
 validates Cloudflare's **signed JWT** from `Cf-Access-Jwt-Assertion` using the
@@ -377,7 +319,7 @@ fails closed with HTTP 503; invalid or missing assertions return HTTP 401.
 
 Client OAuth remains Cloudflare MCP Portal's responsibility. The Gateway
 registers the external Worker endpoint with its own Access Service Auth
-credentials, without deploying this Worker or altering the REST UI session.
+credentials, without deploying this Worker.
 
 ### MCP tag harmonization
 

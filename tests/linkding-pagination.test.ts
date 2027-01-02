@@ -4,7 +4,7 @@ import { pageInput } from "../src/contract/schemas.js";
 import { paginationLinks } from "../src/api/linkding/v1/pagination.js";
 
 const fixture = JSON.parse(
-  readFileSync(new URL("./fixtures/linkding-pagination.json", import.meta.url), "utf8"),
+  readFileSync(`${import.meta.dirname}/fixtures/linkding-pagination.json`, "utf8"),
 ) as {
   count: number;
   cases: {
