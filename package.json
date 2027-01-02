@@ -34,7 +34,7 @@
     "@stylexjs/stylex": "0.19.2",
     "@tanstack/react-query": "5.109.0",
     "@tanstack/react-router": "1.172.1",
-    "agents": "0.38.1",
+    "agents": "0.39.0",
     "drizzle-orm": "1.0.0-rc.5-ab785fc",
     "fuse.js": "^7.5.0",
     "jose": "6.3.1",
