@@ -20,22 +20,28 @@ import {
   RouterProvider,
   useRouterState,
 } from "@tanstack/react-router";
+import { type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import "./app.css";
 import { BookmarksPage, parseSearch } from "./pages/bookmarks.js";
 import { SettingsPage } from "./pages/settings.js";
 
 const navigation = [
-  { href: "/", label: "Bookmarks", icon: <BookmarkIcon width={18} /> },
-  { href: "/inbox", label: "Inbox", icon: <InboxIcon width={18} /> },
-  { href: "/archive", label: "Archive", icon: <ArchiveBoxIcon width={18} /> },
+  { href: "/", label: "Bookmarks", icon: <BookmarkIcon width={18} aria-hidden="true" /> },
+  { href: "/inbox", label: "Inbox", icon: <InboxIcon width={18} aria-hidden="true" /> },
+  { href: "/archive", label: "Archive", icon: <ArchiveBoxIcon width={18} aria-hidden="true" /> },
+  { href: "/settings", label: "Settings", icon: <Cog6ToothIcon width={18} aria-hidden="true" /> },
 ];
+
+function ExactLink(props: ComponentProps<typeof Link>) {
+  return <Link activeOptions={{ exact: true }} {...props} />;
+}
 
 function Frame() {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const user = useQuery({ queryKey: ["identity"], queryFn: accessSession.user, retry: false });
   return (
-    <LinkProvider component={Link}>
+    <LinkProvider component={ExactLink}>
       <AppShell
         name="flareding"
         homeHref="/"
@@ -43,11 +49,10 @@ function Frame() {
         navigation={navigation}
         account={{
           name: user.data || "Account",
-          items: [{ label: "Settings", href: "/settings", icon: <Cog6ToothIcon width={18} /> }],
           onSignOut: accessSession.signOut,
         }}
       >
-        <VStack gap={5} className="page">
+        <VStack gap={5}>
           <MutationErrors />
           <Outlet />
         </VStack>

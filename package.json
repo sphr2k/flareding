@@ -30,7 +30,7 @@
     "@orpc/openapi": "2.0.1",
     "@orpc/server": "2.0.1",
     "@orpc/tanstack-query": "2.0.1",
-    "@sphr2k/app-kit": "github:sphr2k/app-kit#v1.1.0",
+    "@sphr2k/app-kit": "github:sphr2k/app-kit#v1.2.0",
     "@stylexjs/stylex": "0.19.2",
     "@tanstack/react-query": "5.109.0",
     "@tanstack/react-router": "1.172.1",

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "packageRules": [
+    {
+      "description": "Track stable App Kit release tags and keep bun.lock in sync",
+      "matchManagers": ["bun"],
+      "matchDatasources": ["github-tags"],
+      "matchPackageNames": ["sphr2k/app-kit"],
+      "versioning": "semver-coerced",
+      "allowedVersions": "/^v[0-9]+\\.[0-9]+\\.[0-9]+$/",
+      "pinDigests": false,
+      "automerge": false
+    }
+  ]
+}
