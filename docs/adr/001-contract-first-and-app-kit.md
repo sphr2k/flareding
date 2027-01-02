@@ -14,11 +14,11 @@ Flareding follows the contract-first profile of [ADR-025](https://github.com/sph
 
 - **One contract, one router.** Every operation is defined and implemented once. Each transport serves an explicit selection:
 
-  | Transport | Caller | Sign-in |
-  | --- | --- | --- |
-  | `/rpc` | Web UI, through the oRPC `RPCLink` and TanStack Query | Cloudflare Access |
-  | `/api` | Linkding clients, through OpenAPI routes | API token |
-  | `/mcp` | MCP clients, through `@orpc/mcp` | Cloudflare Access for MCP |
+  | Transport | Caller                                                | Sign-in                   |
+  | --------- | ----------------------------------------------------- | ------------------------- |
+  | `/rpc`    | Web UI, through the oRPC `RPCLink` and TanStack Query | Cloudflare Access         |
+  | `/api`    | Linkding clients, through OpenAPI routes              | API token                 |
+  | `/mcp`    | MCP clients, through `@orpc/mcp`                      | Cloudflare Access for MCP |
 
 - **Linkding is a set of routes, not a separate adapter.** All transports return the field names of linkding. Only formats that linkding alone needs, such as pagination links, stay in `src/api/linkding/v1/`.
 - **The web UI uses the App Kit** with TanStack Router. It offers cards, a list and a detail view, and remembers the choice. Spectrum goes away. A component that is missing in the App Kit is added there.
