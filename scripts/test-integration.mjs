@@ -557,6 +557,9 @@ try {
     204,
     "cleanup synthetic archived tag bookmark",
   );
+  // The browser test counts the bookmarks of the same database.
+  for (const { body } of [fuzzySeed, synthetic])
+    expectStatus(await request("DELETE", `/api/bookmarks/${body.id}/`), 204, "cleanup bookmark");
 
   const filteredTags = await request("GET", "/api/tags/?q=SQLITE&limit=1");
   expectStatus(filteredTags, 200, "filtered tags");
